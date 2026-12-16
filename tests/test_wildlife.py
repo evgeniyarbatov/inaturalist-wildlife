@@ -124,5 +124,46 @@ class CollectTest(unittest.TestCase):
                           "https://x/t/large.jpg"])
 
 
+ARTICLE = """Foo bar, also known as the foo, is a species of toad in the family Bufonidae.
+The toad grows to about 20 cm long and eats insects at night.
+
+== Taxonomy ==
+It was described in 1799 and eats nothing of interest to kids, honestly, at night.
+
+== Behaviour ==
+Tadpoles are black and swim in large groups in streams after the rains.
+Short one.
+It lays long strings of eggs in ponds and the truncated sentence goes on and on...
+"""
+
+
+class FactsTest(unittest.TestCase):
+    def test_kid_facts_prefers_fun_and_skips_taxonomy(self):
+        facts = w.kid_facts(ARTICLE)
+        self.assertEqual(facts[0], "The toad grows to about 20 cm long and eats insects at night.")
+        self.assertIn("Tadpoles are black and swim in large groups in streams after the rains.", facts)
+        self.assertFalse(any("described" in f or "also known" in f or f.endswith("...") for f in facts))
+        self.assertLessEqual(len(facts), w.MAX_FACTS)
+
+    def test_kid_facts_drops_abbreviation_splits_and_near_duplicates(self):
+        text = ("The jackfruit tree is a large evergreen tree that can grow up to 30 m tall. "
+                "The jackfruit tree is an evergreen tree that grows up to 30 m tall. "
+                "This distinction has led some authors to place O. "
+                "Its fruit is the largest tree fruit and can weigh 55 kg.")
+        facts = w.kid_facts(text)
+        self.assertEqual(len([f for f in facts if "evergreen" in f]), 1)
+        self.assertFalse(any(f.endswith(" O.") for f in facts))
+
+    def test_kid_facts_empty(self):
+        self.assertEqual(w.kid_facts(""), [])
+        self.assertEqual(w.kid_facts(None), [])
+
+    def test_wiki_title(self):
+        self.assertEqual(w.wiki_title("https://en.wikipedia.org/wiki/Asian_common_toad"), "Asian common toad")
+        self.assertEqual(w.wiki_title("http://en.wikipedia.org/wiki/Kr%C3%A1t"), "Krát")
+        self.assertEqual(w.wiki_title("https://de.wikipedia.org/wiki/Kröte"), "")
+        self.assertEqual(w.wiki_title(""), "")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -44,12 +44,17 @@ Outputs (both committed, both consumed by `pages/index.html`):
    make fetch            # all taxa, research grade
    make fetch TAXON=birds QUALITY=any   # optional narrowing / widening
    ```
-   This makes many API calls (paged observations, then taxa in batches of 30) with polite
-   pauses, so it can take a few minutes for a busy area. Run it in the background if needed.
+   This makes many API calls with polite pauses: paged observations, taxa in batches of 30,
+   then one full Wikipedia article per species for the kid facts. Wikipedia rate-limits with
+   long Retry-After waits, so expect several minutes. Run it in the background if needed.
 
 5. **Sanity-check the output.**
    - `species.json` parses and has a non-zero species count. Report the species count,
      sighting count and the top groups.
+   - Report how many species got `facts`. Expect fewer than the number with a Wikipedia link,
+     because stub articles yield nothing.
+   - Check the `CAREFUL` rules in `pages/index.html` against the new area's venomous or
+     dangerous species, and suggest rules for any family or genus not covered.
    - If there are fewer than ~20 species, suggest a larger `BUFFER` or `QUALITY=any`.
 
 6. **Preview** with `make serve` and open http://localhost:8000 if the user wants to look

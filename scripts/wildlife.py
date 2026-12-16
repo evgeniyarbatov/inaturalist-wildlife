@@ -14,7 +14,8 @@ Two subcommands, run in order:
          Queries iNaturalist for the polygon's bounding box (cursor-paginated by id,
          so no 10k cap), clips observations to the polygon, groups them by taxon and
          enriches each taxon with photos, taxonomy, Wikipedia summary and
-         conservation status from the taxa endpoint.
+         conservation status from the taxa endpoint, plus up to 3 kid-friendly facts
+         picked from the full Wikipedia article.
 
 Usage:
   python scripts/wildlife.py area ~/Documents/gpx/some-trip --name "Some Trip" --buffer 3
@@ -33,6 +34,7 @@ import json
 import re
 import sys
 import time
+import urllib.parse
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -43,6 +45,7 @@ from shapely.geometry import MultiPoint, Point, mapping, shape
 from shapely.prepared import prep
 
 API = "https://api.inaturalist.org/v1"
+WIKI_API = "https://en.wikipedia.org/w/api.php"
 USER_AGENT = "inaturalist-wildlife (static species explorer; github.com/evgeniyarbatov/inaturalist-wildlife)"
 DATA_DIR = Path(__file__).resolve().parent.parent / "pages" / "data"
 
@@ -62,6 +65,21 @@ TAXA = {
 BREADCRUMB_RANKS = ("kingdom", "phylum", "class", "order", "family", "genus")
 MAX_TAXON_PHOTOS = 8
 TAXA_BATCH = 30  # iNat accepts up to 30 ids per /taxa request
+MAX_FACTS = 3
+
+# Kid-fact scoring: sentences about size, food, venom, night life, records... beat naming trivia.
+FUN_WORDS = re.compile(
+    r"\b(eats?|feeds?|feeding|diet|prey|hunts?|insects|fruits?|nectar|seeds|grows?|up to|largest|smallest|"
+    r"biggest|tiny|giant|cm|mm|metres?|meters?|kg|venom(ous)?|poison(ous)?|toxic|bites?|stings?|night|"
+    r"nocturnal|lays?|eggs?|calls?|sings?|songs?|glides?|flies|jumps?|climbs?|swims?|colou?rs?|bright|"
+    r"camouflage|hides?|predators?|defen[cs]e|only|rare|endemic|fastest|loud|tadpoles?|babies|young|lives?|forests?|trees?|rivers?|streams?|swamps?|caves?|mountains?|leaves|flowers?|wings?)\b", re.IGNORECASE)
+DULL_WORDS = re.compile(
+    r"\b(known as|common names?|also called|commonly called|named|synonyms?|binomial|described|genus|"
+    r"family|subfamily|classified|taxonomy|taxonomic|phylogenetic|clade|holotype|specimens?|IUCN|"
+    r"assessed|subspecies|population trend)\b", re.IGNORECASE)
+SKIP_SECTIONS = re.compile(
+    r"taxonom|etymolog|systematic|synonym|classification|phylogen|subspecies|references|further reading|"
+    r"external links|see also|notes|gallery|bibliography|in culture|literature", re.IGNORECASE)
 
 
 # ----------------------------------------------------------------------------- GPX
@@ -349,6 +367,91 @@ def build_species_record(taxon_id, entry, full):
     }
 
 
+def wiki_title(url):
+    """Article title from a Wikipedia URL, or '' if it isn't one."""
+    m = re.match(r"https?://(\w+)\.(?:m\.)?wikipedia\.org/wiki/([^#?]+)", url or "")
+    return urllib.parse.unquote(m.group(2)).replace("_", " ") if m and m.group(1) == "en" else ""
+
+
+def fetch_wiki_text(session, title, attempts=5):
+    """Plain-text extract of a whole English Wikipedia article ('' if it can't be had).
+
+    Wikimedia rate-limits bursts with 429: back off (honouring Retry-After) and retry."""
+    params = {"action": "query", "prop": "extracts", "explaintext": 1, "redirects": 1,
+              "format": "json", "titles": title}
+    delay = 5.0
+    for attempt in range(attempts):
+        try:
+            r = session.get(WIKI_API, params=params, timeout=30)
+            if r.status_code == 429 or r.status_code >= 500:
+                wait = float(r.headers.get("Retry-After") or delay)
+                print(f"  Wikipedia HTTP {r.status_code}; retrying in {wait:.0f}s", file=sys.stderr)
+                time.sleep(wait)
+                delay *= 2
+                continue
+            r.raise_for_status()
+            pages = r.json().get("query", {}).get("pages", {})
+            return next(iter(pages.values()), {}).get("extract", "") or ""
+        except (requests.RequestException, ValueError) as exc:
+            if attempt + 1 == attempts:
+                print(f"  Wikipedia {title!r}: {exc}", file=sys.stderr)
+                return ""
+            time.sleep(delay)
+    return ""
+
+
+def kid_facts(text, limit=MAX_FACTS):
+    """Pick up to `limit` short, kid-friendly sentences from an article's plain text.
+
+    Skips taxonomy/etymology/reference sections, very short or long sentences, and anything
+    truncated or citation-heavy; ranks the rest by FUN_WORDS minus DULL_WORDS."""
+    scored, section = [], ""
+    for block in re.split(r"\n+", text or ""):
+        head = re.fullmatch(r"\s*=+\s*(.*?)\s*=+\s*", block)
+        if head:
+            section = head.group(1)
+            continue
+        if SKIP_SECTIONS.search(section):
+            continue
+        for sent in re.findall(r"[^.!?]+[.!?]+(?=\s|$)", block):
+            sent = sent.strip()
+            if (not 30 <= len(sent) <= 220 or sent.endswith("...") or sent.count("(") > 1
+                    or ":" in sent or not sent[0].isupper()
+                    or re.search(r"\b[A-Z]\.$", sent)):  # split at an abbreviation ("O. coarctata")
+                continue
+            score = 2 * len(FUN_WORDS.findall(sent)) - 3 * len(DULL_WORDS.findall(sent))
+            if score >= 0:  # neutral sentences are a fallback for stub articles
+                scored.append((score, len(scored), sent))
+    scored.sort(key=lambda t: (-t[0], t[1]))
+    facts = []
+    for _, _, sent in scored:
+        if not any(similar(sent, f) for f in facts):
+            facts.append(sent)
+        if len(facts) == limit:
+            break
+    return facts
+
+
+def similar(a, b, threshold=0.6):
+    """True when two sentences share most of their words (Jaccard), e.g. a lead and a
+    Description sentence that say the same thing."""
+    wa, wb = set(re.findall(r"\w+", a.lower())), set(re.findall(r"\w+", b.lower()))
+    return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= threshold
+
+
+def add_facts(session, species, pause=1.0):
+    """Attach `facts` to each species record from its full Wikipedia article, falling back to
+    the iNat summary."""
+    for i, sp in enumerate(species, 1):
+        title = wiki_title(sp["wikipedia"])
+        text = fetch_wiki_text(session, title) if title else ""
+        sp["facts"] = kid_facts(text) or kid_facts(sp["summary"])
+        if i % 25 == 0 or i == len(species):
+            print(f"  facts {i}/{len(species)}", file=sys.stderr)
+        if title:
+            time.sleep(pause)
+
+
 def cmd_fetch(args):
     fc = json.loads(Path(args.area).read_text())
     feature = fc["features"][0]
@@ -368,6 +471,7 @@ def cmd_fetch(args):
     full = fetch_taxa(session, grouped)
     species = [build_species_record(tid, e, full.get(tid)) for tid, e in grouped.items()]
     species.sort(key=lambda s: (-s["count"], s["common"] or s["name"]))
+    add_facts(session, species)
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

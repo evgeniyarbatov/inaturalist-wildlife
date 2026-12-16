@@ -55,15 +55,27 @@ check. Follow it when a user hands over a GPX folder.
    - `build_species_record` adds photos, with local observation photos first, then curated
      taxon photos, plus ancestors, conservation statuses, the plain-text Wikipedia summary and
      the global count.
+   - `add_facts` fetches each full English Wikipedia article. `kid_facts` skips taxonomy and
+     reference sections, ranks sentences by `FUN_WORDS` minus `DULL_WORDS` and keeps up to 3 as
+     `facts`. It backs off on 429 and honours Retry-After, so keep the pause between articles.
    - Output: `pages/data/species.json`.
 
 `pages/index.html`:
 
-- **Grid view** (default): cards with search, group chips and sorting.
+- The audience is kids (around 8 years old) exploring with a parent. Keep the top level
+  picture-first and plain-worded, and put technical detail under "More facts".
+- **Grid view** (default): photo tiles only, with no text on them (the name goes in
+  `aria-label`). The order is shuffled per visit. There are emoji group chips (`GROUPS`), a
+  🎲 Surprise me button, plus search and sort.
 - **Map view**: clustered markers coloured by iconic group, plus the area outline.
-- **Detail view**: a `<dialog>` with a photo carousel, taxonomy, conservation status, summary,
-  a mini map and the sightings. It deep-links via `#taxon=<id>`, and ←/→ steps through the
-  current filtered list.
+- **Detail view**: a `<dialog>`.
+  - Top level: a swipeable photo carousel, the name, an emoji group badge, a ⚠️ Careful! note
+    (`CAREFUL` rules match `name` or any ancestor), a kid-worded IUCN line, the fact with
+    🔄 Another fact, and wrap-around ← Back / Next → buttons.
+  - A `<details>` "More facts" section holds the taxonomy, summary, mini map and sightings.
+    The mini map is built on first expand, because Leaflet can't size a hidden container.
+  - It deep-links via `#taxon=<id>`. ←/→ (keys or buttons) step through the current filtered
+    list.
 - Leaflet gotcha: give a map its view with `fitBounds` *before* adding vector layers, or
   `_clipPoints` throws.
 
