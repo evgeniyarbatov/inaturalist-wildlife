@@ -1,0 +1,13 @@
+# GPX tracks are private inputs: never commit them
+*.gpx
+*.GPX
+
+# uv / Python
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+uv.lock
+
+# OS
+.DS_Store

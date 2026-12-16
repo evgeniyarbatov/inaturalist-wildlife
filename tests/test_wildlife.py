@@ -1,0 +1,128 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import wildlife as w
+from shapely.geometry import Point, box
+
+GPX = """<?xml version="1.0"?>
+<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1">
+  <wpt lat="0" lon="0"/>
+  <trk><trkseg>
+    <trkpt lat="10.52" lon="107.12"/>
+    <trkpt lat="10.53" lon="107.13"/>
+    <trkpt lat="bad" lon="107.14"/>
+  </trkseg></trk>
+</gpx>
+"""
+
+
+def obs(id_, taxon_id, lat, lon, date="2024-01-01", obscured=False, name="Foo bar"):
+    return {
+        "id": id_,
+        "geojson": {"coordinates": [lon, lat]},
+        "observed_on": date,
+        "obscured": obscured,
+        "uri": f"https://www.inaturalist.org/observations/{id_}",
+        "photos": [{"url": f"https://x/photos/{id_}/square.jpg", "attribution": "(c) someone"}],
+        "user": {"login": "someone"},
+        "taxon": {"id": taxon_id, "name": name, "preferred_common_name": "foo",
+                  "rank": "species", "iconic_taxon_name": "Aves"},
+    }
+
+
+class GpxTest(unittest.TestCase):
+    def test_prefers_track_points_and_skips_malformed(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".gpx", delete=False) as f:
+            f.write(GPX)
+        self.assertEqual(w.parse_gpx(f.name), [(10.52, 107.12), (10.53, 107.13)])
+
+    def test_empty_gpx_returns_no_points(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".gpx", delete=False) as f:
+            f.write('<gpx xmlns="http://www.topografix.com/GPX/1/1"/>')
+        self.assertEqual(w.parse_gpx(f.name), [])
+
+    def test_find_gpx_is_recursive_and_case_insensitive(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "sub").mkdir()
+            for name in ("a.gpx", "sub/b.GPX", "notes.txt"):
+                (Path(d) / name).write_text(GPX)
+            self.assertEqual([p.name for p in w.find_gpx(d)], ["a.gpx", "b.GPX"])
+
+
+class AreaTest(unittest.TestCase):
+    def test_utm_epsg(self):
+        self.assertEqual(w.utm_epsg(10.5, 107.1), 32648)
+        self.assertEqual(w.utm_epsg(-33.9, 151.2), 32756)
+
+    def test_area_covers_points_and_buffer(self):
+        pts = [(10.52, 107.12), (10.55, 107.16), (10.50, 107.15)]
+        poly, km2 = w.build_area(pts, buffer_km=3)
+        for lat, lon in pts:
+            self.assertTrue(poly.contains(Point(lon, lat)))
+        # ~2.5 km beyond the northernmost point is inside; ~4 km is not
+        self.assertTrue(poly.contains(Point(107.16, 10.55 + 2.5 / 111)))
+        self.assertFalse(poly.contains(Point(107.16, 10.55 + 4.0 / 111)))
+        self.assertGreater(km2, 28)  # at least the bare buffer disc, pi * 3^2
+
+    def test_area_requires_points(self):
+        with self.assertRaises(ValueError):
+            w.build_area([], 3)
+
+
+class HelpersTest(unittest.TestCase):
+    def test_strip_html(self):
+        self.assertEqual(w.strip_html("<b>Birds</b> &amp; <i>more</i>\n  here"), "Birds & more here")
+        self.assertEqual(w.strip_html(None), "")
+
+    def test_sized(self):
+        self.assertEqual(w.sized("https://x/photos/1/square.jpg", "large"), "https://x/photos/1/large.jpg")
+        self.assertEqual(w.sized(None, "large"), "")
+
+
+class CollectTest(unittest.TestCase):
+    def test_clips_to_area_keeps_obscured_and_groups(self):
+        area = box(107.0, 10.0, 108.0, 11.0)
+        data = [
+            obs(1, 10, 10.5, 107.5, date="2023-05-01"),
+            obs(2, 10, 10.6, 107.6, date="2024-05-01"),
+            obs(3, 20, 12.0, 107.5),                  # outside, precise: dropped
+            obs(4, 30, 12.0, 107.5, obscured=True),   # outside but obscured: kept, flagged
+            {"id": 5, "taxon": {"id": 40}},           # no coords: dropped
+        ]
+        grouped = w.collect_species(data, area)
+        self.assertEqual(sorted(grouped), [10, 30])
+        self.assertEqual(len(grouped[10]["observations"]), 2)
+        self.assertTrue(grouped[30]["observations"][0]["obscured"])
+        self.assertEqual(grouped[10]["observations"][0]["photo"], "https://x/photos/1/medium.jpg")
+
+    def test_build_species_record(self):
+        grouped = w.collect_species(
+            [obs(1, 10, 10.5, 107.5, date="2023-05-01"), obs(2, 10, 10.6, 107.6, date="2024-05-01")],
+            box(107.0, 10.0, 108.0, 11.0),
+        )
+        full = {
+            "wikipedia_summary": "<b>Foo</b> is a bird.",
+            "ancestors": [{"rank": "class", "name": "Aves"}, {"rank": "subclass", "name": "X"}],
+            "conservation_statuses": [{"status_name": "vulnerable", "authority": "IUCN Red List",
+                                       "place": None, "iucn": 30}],
+            "taxon_photos": [{"photo": {"large_url": "https://x/t/large.jpg", "attribution": "a"}}],
+            "observations_count": 99,
+        }
+        rec = w.build_species_record(10, grouped[10], full)
+        self.assertEqual(rec["count"], 2)
+        self.assertEqual(rec["last_seen"], "2024-05-01")
+        self.assertEqual(rec["summary"], "Foo is a bird.")
+        self.assertEqual([a["rank"] for a in rec["ancestors"]], ["class"])
+        self.assertEqual(rec["conservation"][0]["place"], "Global")
+        # local photos (newest first) before curated taxon photos
+        self.assertEqual([p["url"] for p in rec["photos"]],
+                         ["https://x/photos/2/large.jpg", "https://x/photos/1/large.jpg",
+                          "https://x/t/large.jpg"])
+
+
+if __name__ == "__main__":
+    unittest.main()
