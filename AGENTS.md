@@ -82,16 +82,18 @@ check. Follow it when a user hands over a GPX folder.
 `pages/index.html`:
 
 - The audience is kids (around 8 years old) exploring with a parent. It's one calm, scrollable
-  list of species cards with no header, map or view switching. Keep the wording plain.
-- Filters at the top: emoji group tiles (`GROUPS`) in an auto-fill grid of equal tiles, and a
-  search box. They're sticky on wide screens and scroll away on phones (≤600px).
+  set of species cards with no header, map, search box or view switching. Keep the wording plain.
+- Cards appear in `species.json` order (most sightings first, set by `cmd_fetch`). They form one
+  column on phones (≤700px) and an auto-fill grid of ~320px columns on wider screens (page max
+  width 1200px).
+- Filters at the top: emoji group tiles (`GROUPS`) in an auto-fit grid of equal tiles. They're
+  sticky on wide screens and scroll away on phones (≤600px).
 - Each card has a full-width photo with its attribution, the name, the emoji group and a
   "seen N times" line, one fact (the first `facts` entry, or else the summary's first
   sentence) and links to Wikipedia and iNaturalist. There are no warning notes.
 - Cards render 20 at a time (`PAGE`). More load as the reader nears the "Show more" button,
   or when they tap it. Images use `srcset` across iNat's small/medium/large sizes.
-- Search is debounced, ignores accents (`fold`) and highlights the match in the name. A hidden
-  `aria-live` line announces the result count. Last seen is shown as relative time ("2 weeks ago").
+- A hidden `aria-live` line announces the result count. Last seen is shown as relative time ("2 weeks ago").
 
 `.github/workflows/pages.yml` deploys `pages/` on pushes to `main` that touch `pages/**`. The
 repo's Pages source must be set to "GitHub Actions".

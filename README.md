@@ -10,8 +10,9 @@ machine. Only the area outline is published.
 
 It's built for **curious kids** (and the grown-ups hiking with them):
 
-- one scrollable list of cards, each with a big photo, the name and how often it was seen here
-- big emoji group buttons (🐦 Birds, 🐸 Frogs, 🦋 Bugs…) in a tidy grid, plus a search box
+- scrollable species cards, most-seen first, each with a big photo, the name and how often it
+  was seen here (one column on phones, a grid on bigger screens)
+- big emoji group buttons (🐦 Birds, 🐸 Frogs, 🦋 Bugs…) in a tidy grid
 - a **💡** fact picked from Wikipedia
 - **Read more** (Wikipedia) and **See on iNaturalist** links for the grown-up details
 

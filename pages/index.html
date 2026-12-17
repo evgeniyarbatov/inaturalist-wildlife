@@ -40,7 +40,7 @@
     font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     padding: 12px;
-    max-width: 760px;
+    max-width: 1200px;
     margin: 0 auto;
   }
   a { color: var(--link); text-decoration: none; }
@@ -58,9 +58,8 @@
   /* Equal tiles that fill each row, however many groups the area has. */
   .chips {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
     gap: 6px;
-    margin-bottom: 10px;
   }
   .chip-btn {
     appearance: none;
@@ -85,26 +84,20 @@
   /* On phones the tiles take a lot of room, so let them scroll away with the page. */
   @media (max-width: 600px) {
     .filters { position: static; }
-    .chips { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+    .chips { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
   }
   .chip-btn:hover, .chip-btn[aria-pressed="true"] {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--bg);
   }
-  #search {
-    width: 100%;
-    padding: 12px 14px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: var(--panel);
-    color: var(--text);
-    font-size: 1rem;
-  }
-  #search:focus { outline: none; border-color: var(--accent); }
 
-  .list { display: flex; flex-direction: column; gap: 16px; }
+  /* One column on phones, as many ~320px columns as fit on bigger screens. */
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  @media (max-width: 700px) { .list { grid-template-columns: 1fr; } }
   .card {
+    display: flex;
+    flex-direction: column;
     background: var(--panel);
     border-radius: 16px;
     overflow: hidden;
@@ -113,17 +106,11 @@
   }
   .card img {
     width: 100%;
-    height: 240px;
+    aspect-ratio: 4 / 3;
+    max-height: 70vh;
     object-fit: cover;
     display: block;
     background: var(--chip);
-  }
-  @media (max-width: 600px) {
-    .card img {
-      height: auto;
-      aspect-ratio: 4 / 3;
-      max-height: 70vh;
-    }
   }
   .card figure { margin: 0; position: relative; }
   .card figcaption {
@@ -132,7 +119,7 @@
     background: rgba(0,0,0,0.6); border-top-left-radius: 8px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .card-body { padding: 14px 16px 16px; }
+  .card-body { padding: 14px 16px 16px; flex: 1; display: flex; flex-direction: column; }
   .card h2 {
     margin: 0 0 6px;
     font-size: 1.6rem;
@@ -148,8 +135,7 @@
     font-size: 1.05rem;
     line-height: 1.45;
   }
-  .links { display: flex; gap: 16px; margin-top: 12px; font-size: 1rem; font-weight: 600; }
-  mark { background: var(--fact-border); color: inherit; border-radius: 4px; padding: 0 2px; }
+  .links { display: flex; gap: 16px; margin-top: auto; padding-top: 12px; font-size: 1rem; font-weight: 600; }
   .more {
     display: block; margin: 20px auto 0; padding: 14px 28px; min-height: 48px;
     border: 2px solid var(--accent); border-radius: 999px; background: var(--panel);
@@ -175,7 +161,6 @@
 <body>
 <div class="filters">
   <div class="chips" id="chips" role="group" aria-label="Animal groups"></div>
-  <input id="search" type="search" placeholder="Find a creature…" aria-label="Search by name">
 </div>
 <main>
   <p class="sr-only" id="status" aria-live="polite"></p>
@@ -224,15 +209,6 @@ const PHOTO_SIZES = [['small', 240], ['medium', 500], ['large', 1024]];
 const sized = (url, size) => (url || '').replace(/\/(square|small|medium|large|original)\./, `/${size}.`);
 const srcset = url => PHOTO_SIZES.map(([size, w]) => `${sized(url, size)} ${w}w`).join(', ');
 
-// Lower-case and drop accents so "eclair" finds "Éclair".
-const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-function highlight(text, q) {
-  const folded = fold(text);
-  const i = q && folded.length === text.length ? folded.indexOf(q) : -1;
-  if (i < 0) return esc(text);
-  return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' +
-    esc(text.slice(i + q.length));
-}
 
 const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
 function ago(date) {
@@ -252,14 +228,9 @@ const PAGE = 20;
 const moreObserver = new IntersectionObserver(entries => {
   if (entries.some(e => e.isIntersecting) && !$('more').hidden) showMore();
 }, { rootMargin: '600px' });
-const state = { species: [], group: '', query: '', list: [], shown: 0 };
+const state = { species: [], group: '', list: [], shown: 0 };
 
-function visibleSpecies() {
-  const q = fold(state.query.trim());
-  return state.species.filter(s =>
-    (!state.group || s.group === state.group) &&
-    (!q || fold(s.name).includes(q) || fold(s.common).includes(q) || fold(group(s.group)[0]).includes(q)));
-}
+const visibleSpecies = () => state.species.filter(s => !state.group || s.group === state.group);
 
 function renderChips() {
   const counts = new Map();
@@ -273,7 +244,6 @@ function renderChips() {
 }
 
 function card(s) {
-  const q = fold(state.query.trim());
   const url = s.photos[0]?.url;
   const name = displayName(s);
   const fact = (s.facts && s.facts[0]) || firstSentence(s.summary);
@@ -282,10 +252,10 @@ function card(s) {
   return `
     <article class="card" aria-labelledby="n${s.id}">
       ${url ? `<figure><img src="${esc(sized(url, 'medium'))}" srcset="${esc(srcset(url))}"
-          sizes="(max-width: 760px) 100vw, 736px" loading="lazy" decoding="async" alt="${esc(name)}">
+          sizes="(max-width: 700px) 100vw, 400px" loading="lazy" decoding="async" alt="${esc(name)}">
         ${s.photos[0].attribution ? `<figcaption>${esc(s.photos[0].attribution)}</figcaption>` : ''}</figure>` : ''}
       <div class="card-body">
-        <h2 id="n${s.id}">${highlight(name, q)}</h2>
+        <h2 id="n${s.id}">${esc(name)}</h2>
         <div class="meta">${group(s.group)[1]} ${group(s.group)[0]} · ${esc(seen)}</div>
         ${fact ? `<div class="fact">💡 ${esc(fact)}</div>` : ''}
         <div class="links">
@@ -337,11 +307,6 @@ async function init() {
   render();
 }
 
-let searchTimer;
-$('search').addEventListener('input', e => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { state.query = e.target.value; render(); toListTop(); }, 150);
-});
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('.chip-btn');
   if (b) { state.group = b.dataset.group; render(); toListTop(); }
