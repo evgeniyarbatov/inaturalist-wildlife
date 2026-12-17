@@ -4,11 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦎</text></svg>">
-<title>Wildlife explorer</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<title>Wildlife</title>
 <style>
   :root {
     --bg: #f7f6f2;
@@ -17,14 +13,11 @@
     --muted: #6b6a63;
     --border: #e4e2da;
     --accent: #2f6b3a;
-    --accent-weak: #e7f0e6;
     --chip: #efece2;
     --link: #1d5da0;
-    --area: #d97706;
     --fact: #fff6d6;
     --fact-border: #f3d77a;
-    --shadow: 0 1px 2px rgba(0,0,0,0.05);
-    --shadow-lg: 0 12px 40px rgba(0,0,0,0.18);
+    --careful: #fde8e8;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -34,17 +27,13 @@
       --muted: #a6a394;
       --border: #34322a;
       --accent: #7fc98c;
-      --accent-weak: #223324;
       --chip: #2a291f;
       --link: #7db8e8;
-      --area: #f59e0b;
       --fact: #2e2a17;
       --fact-border: #6b5a1f;
-      --shadow: 0 1px 2px rgba(0,0,0,0.3);
-      --shadow-lg: 0 12px 40px rgba(0,0,0,0.6);
+      --careful: #3a1616;
     }
   }
-
   * { box-sizing: border-box; }
   body {
     margin: 0;
@@ -52,369 +41,150 @@
     color: var(--text);
     font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
+    padding: 12px;
+    max-width: 760px;
+    margin: 0 auto;
   }
   a { color: var(--link); text-decoration: none; }
   a:hover { text-decoration: underline; }
   button { font: inherit; }
 
-  header {
-    padding: 24px 16px 14px;
-    max-width: 1400px;
-    margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 16px;
+  .filters {
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    padding: 8px 0 12px;
+    z-index: 10;
+    margin-bottom: 8px;
   }
-  h1 { margin: 0 0 4px; font-size: 1.9rem; letter-spacing: -0.01em; }
-  header p { margin: 0; color: var(--muted); font-size: 1rem; }
-  .source-link {
-    flex: 0 0 auto;
-    padding: 7px 12px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--panel);
-    color: var(--muted);
-    font-size: 0.8rem;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .source-link:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
-
-  .wrap { max-width: 1400px; margin: 0 auto; padding: 0 16px 60px; }
-
-  /* ---------------------------------------------------------------- toolbar */
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-    margin-bottom: 12px;
-  }
-  .btn {
-    appearance: none;
-    border: 1px solid var(--border);
-    background: var(--panel);
-    color: var(--text);
-    border-radius: 12px;
-    padding: 10px 16px;
-    font-size: 1rem;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: var(--shadow);
-  }
-  .btn:hover { border-color: var(--accent); }
-  .btn.surprise { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-  .btn.surprise:hover { filter: brightness(1.08); }
-  .view-toggle {
-    display: inline-flex;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    overflow: hidden;
-    background: var(--panel);
-    box-shadow: var(--shadow);
-  }
-  .view-toggle button {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: 1rem;
-    font-weight: 700;
-    padding: 10px 16px;
-    cursor: pointer;
-  }
-  .view-toggle button + button { border-left: 1px solid var(--border); }
-  .view-toggle button[aria-pressed="true"] { background: var(--accent-weak); color: var(--accent); }
-  .spacer { flex: 1 1 auto; }
-  .toolbar input, .toolbar select {
-    appearance: none;
-    -webkit-appearance: none;
-    padding: 9px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--panel);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.88rem;
-  }
-  .toolbar input { width: 180px; }
-  .toolbar input:focus, .toolbar select:focus { outline: none; border-color: var(--accent); }
-  .toolbar select { cursor: pointer; padding-right: 12px; }
-  .count { color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
-
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
   .chip-btn {
     appearance: none;
     border: 2px solid var(--border);
     background: var(--panel);
     color: var(--text);
     border-radius: 999px;
-    padding: 7px 14px 7px 10px;
-    font-size: 0.98rem;
+    padding: 8px 14px 8px 10px;
+    font-size: 1rem;
     font-weight: 700;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
   }
-  .chip-btn .emoji { font-size: 1.35rem; line-height: 1; }
-  .chip-btn .n { color: var(--muted); font-weight: 600; font-size: 0.82rem; }
-  .chip-btn:hover { border-color: var(--accent); }
-  .chip-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-  .chip-btn[aria-pressed="true"] .n { color: inherit; opacity: 0.75; }
-
-  /* ---------------------------------------------------------------- grid: pictures only */
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 8px;
+  .chip-btn .emoji { font-size: 1.4rem; }
+  .chip-btn:hover, .chip-btn[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--bg);
   }
-  .tile {
-    appearance: none;
-    position: relative;
-    border: 0;
-    padding: 0;
-    aspect-ratio: 1;
-    border-radius: 14px;
-    overflow: hidden;
-    background: var(--chip);
-    cursor: pointer;
-    box-shadow: var(--shadow);
-  }
-  .tile img {
-    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
-    transition: transform 0.25s ease;
-  }
-  .tile:hover img, .tile:focus-visible img { transform: scale(1.07); }
-  .tile:focus-visible { outline: 4px solid var(--accent); outline-offset: 2px; }
-  .empty { padding: 60px 12px; text-align: center; color: var(--muted); font-size: 1.1rem; }
-
-  /* ---------------------------------------------------------------- map */
-  .map-wrap {
-    height: min(74vh, 760px);
+  #search {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
     border: 1px solid var(--border);
-    border-radius: 14px;
-    overflow: hidden;
-    background: var(--panel);
-    box-shadow: var(--shadow);
-  }
-  #map, #detailMap { width: 100%; height: 100%; }
-  .map-legend {
-    background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
-    padding: 6px 10px; font-size: 0.8rem; box-shadow: var(--shadow);
-    display: flex; flex-wrap: wrap; gap: 4px 10px; max-width: 360px;
-  }
-  .map-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
-  .map-legend i.area { border-radius: 2px; border: 2px solid var(--area); background: transparent; }
-  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel); color: var(--text); }
-  .leaflet-popup-content { margin: 8px; }
-  .popup img {
-    width: 170px; height: 170px; object-fit: cover; border-radius: 10px; display: block;
-    background: var(--chip); cursor: pointer;
-  }
-  .leaflet-bar a { background: var(--panel); color: var(--text); border-bottom-color: var(--border); }
-  .leaflet-bar a:hover { background: var(--accent-weak); }
-  .leaflet-control-attribution { background: var(--panel) !important; color: var(--muted); }
-  .marker-cluster { background: color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 50%; }
-  .marker-cluster div {
-    background: var(--accent); color: var(--bg); width: 30px; height: 30px; margin: 5px;
-    border-radius: 50%; font-weight: 700; font-size: 0.75rem;
-    display: flex; align-items: center; justify-content: center;
-  }
-
-  /* ---------------------------------------------------------------- detail */
-  dialog {
-    width: min(1100px, calc(100vw - 20px));
-    max-height: calc(100vh - 20px);
-    padding: 0;
-    border: 0;
-    border-radius: 18px;
     background: var(--panel);
     color: var(--text);
-    box-shadow: var(--shadow-lg);
+    font-size: 1rem;
+  }
+  #search:focus { outline: none; border-color: var(--accent); }
+
+  .list { display: flex; flex-direction: column; gap: 16px; }
+  .card {
+    background: var(--panel);
+    border-radius: 16px;
     overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    border: 1px solid var(--border);
   }
-  dialog::backdrop { background: rgba(10,10,6,0.7); backdrop-filter: blur(3px); }
-  .detail { display: grid; grid-template-columns: 1.2fr 1fr; height: min(840px, calc(100vh - 22px)); }
-  .detail > * { min-width: 0; }
-  .gallery { background: #0d0d0a; display: flex; flex-direction: column; min-height: 0; touch-action: pan-y; }
-  .gallery .main { position: relative; flex: 1 1 auto; min-height: 0; }
-  .gallery .main img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
-  .gallery .caption {
-    color: #aaa; font-size: 0.72rem; padding: 6px 12px; min-height: 26px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .gallery .caption .tag { color: #8fd19c; font-weight: 700; margin-right: 6px; }
-  .dots { display: flex; justify-content: center; gap: 8px; padding: 2px 0 12px; }
-  .dots button {
-    appearance: none; border: 0; padding: 0; width: 11px; height: 11px; border-radius: 50%;
-    background: rgba(255,255,255,0.35); cursor: pointer;
-  }
-  .dots button[aria-current="true"] { background: #fff; transform: scale(1.25); }
-  .photo-btn {
-    position: absolute; top: 50%; transform: translateY(-50%);
-    appearance: none; border: 0; width: 48px; height: 48px; border-radius: 50%;
-    background: rgba(255,255,255,0.18); color: #fff; font-size: 1.6rem; cursor: pointer;
-  }
-  .photo-btn:hover { background: rgba(255,255,255,0.32); }
-  .photo-btn.prev { left: 12px; }
-  .photo-btn.next { right: 12px; }
-
-  .info { padding: 22px 24px 26px; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
-  .close {
-    position: absolute; top: 12px; right: 12px; z-index: 5;
-    appearance: none; border: 0; width: 44px; height: 44px; border-radius: 50%;
-    background: rgba(0,0,0,0.55); color: #fff; font-size: 1.3rem; cursor: pointer;
-  }
-  .close:hover { background: rgba(0,0,0,0.75); }
-  .info h2 { margin: 0 44px 8px 0; font-size: 2rem; line-height: 1.15; }
-  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .badge {
-    display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 5px 12px;
-    font-weight: 700; font-size: 0.95rem; color: #fff;
-  }
-  .badge .emoji { font-size: 1.2rem; line-height: 1; }
-  .careful {
-    background: #fde8e8; color: #8b1c1c; border: 2px solid #f5a3a3; border-radius: 14px;
-    padding: 10px 14px; font-weight: 700; font-size: 1.02rem; margin-bottom: 14px;
-  }
-  @media (prefers-color-scheme: dark) { .careful { background: #3a1616; color: #ffc9c9; border-color: #7a2c2c; } }
-  .rarity { font-size: 1.05rem; font-weight: 700; margin-bottom: 14px; }
-  .fact {
-    background: var(--fact); border: 2px solid var(--fact-border); border-radius: 14px;
-    padding: 12px 16px; margin-bottom: 14px; font-size: 1.12rem; line-height: 1.5;
-  }
-  .another {
-    display: block; margin-top: 10px; appearance: none; border: 0; background: var(--fact-border);
-    color: inherit; border-radius: 10px; padding: 7px 12px; font-size: 0.92rem; font-weight: 800; cursor: pointer;
-  }
-  .another:hover { filter: brightness(1.08); }
-  .fact b { display: block; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
-  .spotted { font-size: 1.05rem; margin-bottom: 18px; }
-  .spotted strong { font-size: 1.25rem; }
-  .flip { display: flex; gap: 10px; margin-bottom: 18px; }
-  .flip button {
-    flex: 1 1 0; appearance: none; border: 2px solid var(--border); background: var(--panel); color: var(--text);
-    border-radius: 14px; padding: 14px 10px; font-size: 1.1rem; font-weight: 800; cursor: pointer;
-  }
-  .flip button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-  .flip button:disabled { opacity: 0.35; cursor: default; }
-
-  details.more { border-top: 1px solid var(--border); padding-top: 12px; }
-  details.more summary {
-    cursor: pointer; font-weight: 800; font-size: 1.05rem; padding: 6px 0; list-style: none;
-  }
-  details.more summary::-webkit-details-marker { display: none; }
-  details.more summary::before { content: '▸'; display: inline-block; width: 1.1em; transition: transform 0.15s; }
-  details.more[open] summary::before { transform: rotate(90deg); }
-  .sci { font-style: italic; color: var(--muted); }
-  .more .sci { font-size: 1rem; margin: 8px 0 0; }
-  .crumbs { margin: 8px 0 0; font-size: 0.8rem; color: var(--muted); line-height: 1.6; }
-  .crumbs span + span::before { content: '›'; margin: 0 6px; opacity: 0.6; }
-  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
-  .pill { display: inline-block; background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 0.76rem; }
-  .pill.cons { color: #fff; font-weight: 600; }
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
-  .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
-  .stat b { display: block; font-size: 1rem; }
-  .stat span { font-size: 0.72rem; color: var(--muted); }
-  .summary { font-size: 0.9rem; line-height: 1.55; margin: 0 0 6px; }
-  .links { font-size: 0.88rem; display: flex; gap: 14px; flex-wrap: wrap; }
-  h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 18px 0 8px; }
-  .detail-map { height: 220px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
-  .note { font-size: 0.76rem; color: var(--muted); margin-top: 6px; }
-  .sightings { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
-  .sighting { display: block; color: inherit; font-size: 0.72rem; }
-  .sighting:hover { text-decoration: none; }
-  .sighting img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; background: var(--chip); margin-bottom: 3px; }
-  .sighting:hover img { outline: 2px solid var(--accent); }
-  .sighting .when { color: var(--muted); }
-
-  @media (max-width: 860px) {
-    .detail { grid-template-columns: 1fr; height: auto; max-height: calc(100vh - 22px); overflow-y: auto; }
-    .gallery .main { flex: 0 0 auto; height: 50vh; }
-    .info { overflow: visible; padding: 18px 16px 22px; }
-    .info h2 { font-size: 1.7rem; margin-right: 0; }
+  .card img {
+    width: 100%;
+    height: 240px;
+    object-fit: cover;
+    display: block;
+    background: var(--chip);
   }
   @media (max-width: 600px) {
-    .grid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
-    .tile { border-radius: 10px; }
-    h1 { font-size: 1.5rem; }
-    .toolbar input { width: 100%; order: 10; }
-    .map-wrap { height: 64vh; }
+    .card img {
+      height: auto;
+      aspect-ratio: 4 / 3;
+      max-height: 70vh;
+    }
   }
-
-  footer { max-width: 1400px; margin: 30px auto 0; padding: 0 16px 40px; color: var(--muted); font-size: 0.8rem; }
-  footer a { color: var(--muted); text-decoration: underline; }
+  .card figure { margin: 0; position: relative; }
+  .card figcaption {
+    position: absolute; right: 0; bottom: 0; max-width: 100%;
+    padding: 2px 8px; font-size: 0.68rem; color: #eee;
+    background: rgba(0,0,0,0.45); border-top-left-radius: 8px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .card-body { padding: 14px 16px 16px; }
+  .card h2 {
+    margin: 0 0 6px;
+    font-size: 1.6rem;
+    line-height: 1.2;
+  }
+  .meta { color: var(--muted); font-size: 0.95rem; margin-bottom: 10px; }
+  .fact {
+    background: var(--fact);
+    border: 2px solid var(--fact-border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin: 10px 0;
+    font-size: 1.05rem;
+    line-height: 1.45;
+  }
+  .careful {
+    background: var(--careful);
+    border: 2px solid #f5a3a3;
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-weight: 700;
+    margin: 10px 0;
+    font-size: 1.02rem;
+  }
+  .links { display: flex; gap: 16px; margin-top: 12px; font-size: 1rem; font-weight: 600; }
+  .empty { padding: 40px 12px; text-align: center; color: var(--muted); font-size: 1.1rem; }
+  footer {
+    margin-top: 40px;
+    padding: 20px 8px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: center;
+  }
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1 id="title">Wildlife explorer</h1>
-    <p id="subtitle">Loading…</p>
-  </div>
-  <a class="source-link" id="source" href="https://github.com/evgeniyarbatov/inaturalist-wildlife" target="_blank" rel="noopener">Source ↗</a>
-</header>
-
-<div class="wrap">
-  <div class="toolbar">
-    <button type="button" class="btn surprise" id="surprise">🎲 Surprise me!</button>
-    <div class="view-toggle" role="group" aria-label="View">
-      <button type="button" id="viewGrid" aria-pressed="true">🖼️ Pictures</button>
-      <button type="button" id="viewMap" aria-pressed="false">🗺️ Map</button>
-    </div>
-    <span class="spacer"></span>
-    <input id="search" type="search" placeholder="Search…" aria-label="Search by name">
-    <select id="sort" aria-label="Order">
-      <option value="shuffle">Shuffled</option>
-      <option value="count">Most spotted</option>
-      <option value="name">A–Z</option>
-      <option value="global">Rarest</option>
-    </select>
-    <span class="count" id="count"></span>
-  </div>
+<div class="filters">
   <div class="chips" id="chips"></div>
-
-  <div id="gridView">
-    <div class="grid" id="grid"></div>
-    <div class="empty" id="empty" hidden>Nothing here. Try another button!</div>
-  </div>
-  <div class="map-wrap" id="mapView" hidden><div id="map"></div></div>
+  <input id="search" type="search" placeholder="Find a creature…" aria-label="Search by name">
 </div>
-
-<dialog id="detail" aria-labelledby="dName"></dialog>
+<div class="list" id="list"></div>
+<div class="empty" id="empty" hidden>Nothing here. Try another button!</div>
 
 <footer>
-  Data: research-grade observations from <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a>
-  and taxon summaries from Wikipedia. Photos belong to their contributors under the licences shown;
-  check before reuse. "Careful!" notes are a rough guide, not safety advice. The area is a buffered
-  hull around a set of routes; the routes themselves aren't published.
+  Photos and sightings from <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a>.
+  Facts from Wikipedia. Tap “Read more” to learn.
 </footer>
 
 <script>
-const DATA = { area: 'data/area.geojson', species: 'data/species.json' };
+const DATA = { species: 'data/species.json', area: 'data/area.geojson' };
 
-// iNat iconic group -> kid-friendly label, emoji, colour. Order here is chip order.
 const GROUPS = {
-  Aves:           ['Birds',            '🐦', '#2563eb'],
-  Reptilia:       ['Snakes & lizards', '🦎', '#7c3aed'],
-  Amphibia:       ['Frogs',            '🐸', '#0d9488'],
-  Mammalia:       ['Mammals',          '🐒', '#b45309'],
-  Insecta:        ['Bugs',             '🦋', '#d97706'],
-  Arachnida:      ['Spiders',          '🕷️', '#be123c'],
-  Actinopterygii: ['Fish',             '🐟', '#0284c7'],
-  Mollusca:       ['Snails',           '🐌', '#db2777'],
-  Animalia:       ['Other critters',   '🦀', '#64748b'],
-  Plantae:        ['Plants',           '🌿', '#16a34a'],
-  Fungi:          ['Mushrooms',        '🍄', '#a16207'],
+  Aves:           ['Birds',            '🐦'],
+  Reptilia:       ['Snakes & lizards', '🦎'],
+  Amphibia:       ['Frogs',            '🐸'],
+  Mammalia:       ['Mammals',          '🐒'],
+  Insecta:        ['Bugs',             '🦋'],
+  Arachnida:      ['Spiders',          '🕷️'],
+  Actinopterygii: ['Fish',             '🐟'],
+  Mollusca:       ['Snails',           '🐌'],
+  Animalia:       ['Other critters',   '🦀'],
+  Plantae:        ['Plants',           '🌿'],
+  Fungi:          ['Mushrooms',        '🍄'],
 };
-const group = g => GROUPS[g] || [g, '🔎', '#6b7280'];
+const group = g => GROUPS[g] || [g, '🔎'];
 
-// "Careful!" notes, matched against a species' name or any ancestor (family, genus, order…).
-// Rough guide for curious kids, not a medical reference; rules are by family/genus so they
-// carry over to other areas.
 const CAREFUL = [
   [['Elapidae'], 'Very venomous snake. Never touch it. Back away slowly!'],
   [['Viperidae'], 'Venomous viper. Never touch it. Back away slowly!'],
@@ -431,52 +201,25 @@ function carefulNote(s) {
   return hit ? hit[1] : '';
 }
 
-// IUCN codes as iNat stores them -> [short, long, colour, kid line]
-const IUCN = {
-  10: ['LC', 'Least concern', '#4b8b3b', '🟢 Lots of these around the world'],
-  20: ['NT', 'Near threatened', '#8a9a2b', '🟡 Getting rarer'],
-  30: ['VU', 'Vulnerable', '#d4a017', '🟠 Vulnerable: it needs protecting'],
-  40: ['EN', 'Endangered', '#e06c1f', '🔴 Endangered: very rare!'],
-  50: ['CR', 'Critically endangered', '#c62828', '🔴 Critically endangered: super rare!'],
-  60: ['EW', 'Extinct in the wild', '#5b2a86', '⚫ Extinct in the wild'],
-  70: ['EX', 'Extinct', '#222', '⚫ Extinct'],
-  5:  ['DD', 'Data deficient', '#777', '❓ Scientists don’t know much about it yet'],
-};
-
-const state = { species: [], area: null, group: '', query: '', sort: 'shuffle', view: 'grid', visible: [] };
-let map, mapLayer, detailMap;
-
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-const displayName = s => cap(s.common) || s.name;
-const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+const displayName = s => (s.common || '').trim() || s.name;
+const firstSentence = text => {
+  const t = (text || '').trim();
+  if (!t) return '';
+  const m = t.match(/^.+?[.!?](?=\s|$)/);
+  return m ? m[0] : t;
+};
 const medium = url => (url || '').replace(/\/(large|medium|original)\./, '/medium.');
-const small = url => (url || '').replace(/\/(large|medium|original)\./, '/small.');
 
-function iucnCode(s) {
-  // Prefer the global IUCN assessment, else the worst listed status.
-  const global = s.conservation.find(c => c.iucn && c.place === 'Global');
-  if (global) return global.iucn;
-  const codes = s.conservation.map(c => c.iucn).filter(Boolean);
-  return codes.length ? Math.max(...codes) : null;
-}
+const state = { species: [], group: '', query: '' };
 
-/* ------------------------------------------------------------------ filtering */
 function visibleSpecies() {
   const q = state.query.trim().toLowerCase();
-  const list = state.species.filter(s =>
+  return state.species.filter(s =>
     (!state.group || s.group === state.group) &&
     (!q || s.name.toLowerCase().includes(q) || (s.common || '').toLowerCase().includes(q) ||
-      group(s.group)[0].toLowerCase().includes(q) ||
-      s.ancestors.some(a => a.name.toLowerCase().includes(q) || (a.common || '').toLowerCase().includes(q))));
-  const by = {
-    shuffle: (a, b) => a._rand - b._rand,
-    count: (a, b) => b.count - a.count || displayName(a).localeCompare(displayName(b)),
-    name: (a, b) => displayName(a).localeCompare(displayName(b)),
-    global: (a, b) => a.global_count - b.global_count,
-  }[state.sort];
-  return list.sort(by);
+      group(s.group)[0].toLowerCase().includes(q)));
 }
 
 function renderChips() {
@@ -484,272 +227,58 @@ function renderChips() {
   for (const s of state.species) counts.set(s.group, (counts.get(s.group) || 0) + 1);
   const order = Object.keys(GROUPS);
   const groups = [...counts.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
-  const chip = (g, emoji, label, n) =>
-    `<button type="button" class="chip-btn" data-group="${esc(g)}" aria-pressed="false"><span class="emoji">${emoji}</span>${esc(label)}<span class="n">${n}</span></button>`;
-  $('chips').innerHTML = chip('', '🌏', 'Everything', state.species.length) +
-    groups.map(g => chip(g, group(g)[1], group(g)[0], counts.get(g))).join('');
+  const chip = (g, emoji, label) =>
+    `<button type="button" class="chip-btn" data-group="${esc(g)}" aria-pressed="false"><span class="emoji">${emoji}</span>${esc(label)}</button>`;
+  $('chips').innerHTML = chip('', '🌏', 'Everything') +
+    groups.map(g => chip(g, group(g)[1], group(g)[0])).join('');
 }
 
 function render() {
-  state.visible = visibleSpecies();
-  $('count').textContent = `${state.visible.length} of ${state.species.length}`;
-  for (const b of $('chips').querySelectorAll('.chip-btn')) b.setAttribute('aria-pressed', String(b.dataset.group === state.group));
-  if (state.view === 'grid') renderGrid(); else renderMarkers();
-}
-
-function renderGrid() {
-  $('empty').hidden = state.visible.length > 0;
-  $('grid').innerHTML = state.visible.map(s => s.photos[0]
-    ? `<button type="button" class="tile" data-id="${s.id}" aria-label="${esc(displayName(s))}"><img src="${esc(medium(s.photos[0].url))}" loading="lazy" alt=""></button>`
-    : '').join('');
-}
-
-/* ------------------------------------------------------------------ maps */
-function baseLayer() {
-  return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19,
-  });
-}
-function areaLayer() {
-  const color = getComputedStyle(document.documentElement).getPropertyValue('--area').trim();
-  return L.geoJSON(state.area, { style: { color, weight: 2, dashArray: '6 5', fillOpacity: 0.04 }, interactive: false });
-}
-function dot(o, s, radius = 6) {
-  return L.circleMarker([o.lat, o.lon], { radius, color: '#fff', weight: 1, fillColor: group(s.group)[2], fillOpacity: 0.92 });
-}
-
-function initMap() {
-  map = L.map('map', { maxZoom: 19 });
-  const area = areaLayer();
-  map.fitBounds(area.getBounds(), { padding: [20, 20] });  // view before vector layers (Leaflet)
-  baseLayer().addTo(map);
-  area.addTo(map);
-  mapLayer = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 40 });
-  map.addLayer(mapLayer);
-
-  const legend = L.control({ position: 'bottomleft' });
-  legend.onAdd = () => {
-    const d = L.DomUtil.create('div', 'map-legend');
-    const present = new Set(state.species.map(s => s.group));
-    d.innerHTML = `<span><i class="area"></i>Area</span>` + Object.keys(GROUPS).filter(g => present.has(g))
-      .map(g => `<span><i style="background:${group(g)[2]}"></i>${group(g)[1]} ${group(g)[0]}</span>`).join('');
-    return d;
-  };
-  legend.addTo(map);
-
-  map.on('popupopen', e => {
-    e.popup.getElement().querySelectorAll('[data-open]').forEach(el => el.addEventListener('click', () => openDetail(+el.dataset.open)));
-  });
-}
-
-function renderMarkers() {
-  if (!map) return;
-  mapLayer.clearLayers();
-  for (const s of state.visible) {
-    for (const o of s.observations) {
-      if (o.obscured) continue;
-      const img = o.photo || (s.photos[0] && medium(s.photos[0].url));
-      if (!img) continue;
-      dot(o, s).bindPopup(`<div class="popup"><img src="${esc(img)}" alt="${esc(displayName(s))}" data-open="${s.id}"></div>`,
-        { maxWidth: 200 }).addTo(mapLayer);
-    }
+  const list = visibleSpecies();
+  $('empty').hidden = list.length > 0;
+  for (const b of $('chips').querySelectorAll('.chip-btn')) {
+    b.setAttribute('aria-pressed', String(b.dataset.group === state.group));
   }
-}
-
-function setView(next) {
-  state.view = next;
-  const isMap = next === 'map';
-  $('gridView').hidden = isMap;
-  $('mapView').hidden = !isMap;
-  $('viewGrid').setAttribute('aria-pressed', String(!isMap));
-  $('viewMap').setAttribute('aria-pressed', String(isMap));
-  if (isMap && !map) initMap();
-  if (isMap) map.invalidateSize();
-  render();
-}
-
-/* ------------------------------------------------------------------ detail */
-function initDetailMap(s) {
-  if (detailMap) return;
-  detailMap = L.map('detailMap', { maxZoom: 18, scrollWheelZoom: false, attributionControl: false });
-  const area = areaLayer();
-  detailMap.fitBounds(area.getBounds(), { padding: [8, 8] });
-  baseLayer().addTo(detailMap);
-  area.addTo(detailMap);
-  for (const o of s.observations) if (!o.obscured) dot(o, s, 7).bindTooltip(fmtDate(o.date)).addTo(detailMap);
-}
-
-function openDetail(id, { push = true } = {}) {
-  const s = state.species.find(x => x.id === id);
-  if (!s) return;
-  const dlg = $('detail');
-  if (detailMap) { detailMap.remove(); detailMap = null; }
-  const list = state.visible.length ? state.visible : state.species;
-  const idx = list.findIndex(x => x.id === id);
-  // wrap around: the picture book never runs out
-  const prev = list.length > 1 ? list[(idx - 1 + list.length) % list.length] : null;
-  const next = list.length > 1 ? list[(idx + 1) % list.length] : null;
-
-  const [glabel, gemoji, gcolor] = group(s.group);
-  const careful = carefulNote(s);
-  const code = iucnCode(s);
-  const rarity = code && IUCN[code] ? IUCN[code][3] : '';
-  const facts = s.facts || [];
-  const times = s.count === 1 ? 'once' : `${s.count} times`;
-
-  const crumbs = s.ancestors.map(a => `<span title="${esc(cap(a.rank))}">${esc(a.common ? cap(a.common) : a.name)}</span>`).join('');
-  const cons = s.conservation.map(c => {
-    const iu = IUCN[c.iucn];
-    return `<span class="pill cons" style="background:${iu ? iu[2] : '#6b7280'}" title="${esc(c.authority)} · ${esc(c.place)}">${esc(cap(c.status))}${c.place && c.place !== 'Global' ? ` · ${esc(c.place)}` : ''}</span>`;
+  $('list').innerHTML = list.map(s => {
+    const photo = s.photos[0] ? medium(s.photos[0].url) : '';
+    const name = displayName(s);
+    const fact = (s.facts && s.facts[0]) || firstSentence(s.summary);
+    const careful = carefulNote(s);
+    const seen = s.count > 1 ? `Seen ${s.count} times` : 'Seen once';
+    return `
+      <article class="card">
+        ${photo ? `<figure><img src="${esc(photo)}" loading="lazy" alt="${esc(name)}">
+          ${s.photos[0].attribution ? `<figcaption>${esc(s.photos[0].attribution)}</figcaption>` : ''}</figure>` : ''}
+        <div class="card-body">
+          <h2>${esc(name)}</h2>
+          <div class="meta">${group(s.group)[1]} ${group(s.group)[0]} · ${seen}</div>
+          ${careful ? `<div class="careful">⚠️ ${esc(careful)}</div>` : ''}
+          ${fact ? `<div class="fact">💡 ${esc(fact)}</div>` : ''}
+          <div class="links">
+            ${s.wikipedia ? `<a href="${esc(s.wikipedia)}" target="_blank" rel="noopener">Read more</a>` : ''}
+            <a href="${esc(s.taxon_url)}" target="_blank" rel="noopener">See on iNaturalist</a>
+          </div>
+        </div>
+      </article>`;
   }).join('');
-  const obscured = s.observations.filter(o => o.obscured).length;
-  const sightings = s.observations.map(o => `<a class="sighting" href="${esc(o.url)}" target="_blank" rel="noopener" title="${esc(o.attribution)}">
-      ${o.photo ? `<img src="${esc(small(o.photo))}" loading="lazy" alt="">` : '<img alt="">'}
-      <div class="when">${esc(fmtDate(o.date))}${o.obscured ? ' · approx.' : ''}</div><div>${esc(o.user)}</div></a>`).join('');
-
-  dlg.innerHTML = `<button class="close" id="dClose" aria-label="Close">✕</button>
-  <div class="detail">
-    <div class="gallery" id="gallery">
-      <div class="main">
-        <img id="gMain" alt="${esc(displayName(s))}">
-        ${s.photos.length > 1 ? '<button class="photo-btn prev" id="gPrev" aria-label="Previous photo">‹</button><button class="photo-btn next" id="gNext" aria-label="Next photo">›</button>' : ''}
-      </div>
-      <div class="caption" id="gCap"></div>
-      ${s.photos.length > 1 ? `<div class="dots" id="gDots">${s.photos.map((_, i) => `<button type="button" data-i="${i}" aria-label="Photo ${i + 1}"></button>`).join('')}</div>` : ''}
-    </div>
-    <div class="info">
-      <h2 id="dName">${esc(displayName(s))}</h2>
-      <div class="badges"><span class="badge" style="background:${gcolor}"><span class="emoji">${gemoji}</span>${esc(glabel)}</span></div>
-      ${careful ? `<div class="careful">⚠️ Careful! ${esc(careful)}</div>` : ''}
-      ${rarity ? `<div class="rarity">${esc(rarity)}</div>` : ''}
-      ${facts.length ? `<div class="fact"><b>💡 Did you know?</b><span id="factText">${esc(facts[0])}</span>
-        ${facts.length > 1 ? '<button type="button" class="another" id="another">🔄 Another fact!</button>' : ''}</div>` : ''}
-      <div class="spotted">👀 Spotted here <strong>${times}</strong>${s.last_seen ? `, last on ${esc(fmtDate(s.last_seen))}` : ''}</div>
-      <div class="flip">
-        <button type="button" id="dPrev" ${prev ? '' : 'disabled'}>← Back</button>
-        <button type="button" id="dNext" ${next ? '' : 'disabled'}>Next →</button>
-      </div>
-      <details class="more" id="more">
-        <summary>📖 More facts</summary>
-        <div class="sci">${esc(s.name)}</div>
-        <div class="crumbs">${crumbs}</div>
-        ${cons || s.extinct ? `<div class="pills">${cons}${s.extinct ? '<span class="pill cons" style="background:#222">Extinct</span>' : ''}</div>` : ''}
-        <div class="stats">
-          <div class="stat"><b>${s.count}</b><span>sightings here</span></div>
-          <div class="stat"><b>${esc(fmtDate(s.last_seen)) || '—'}</b><span>last seen here</span></div>
-          <div class="stat"><b>${s.global_count.toLocaleString()}</b><span>iNat records worldwide</span></div>
-        </div>
-        ${s.summary ? `<p class="summary">${esc(s.summary)}</p>` : ''}
-        <div class="links">
-          <a href="${esc(s.taxon_url)}" target="_blank" rel="noopener">iNaturalist ↗</a>
-          ${s.wikipedia ? `<a href="${esc(s.wikipedia)}" target="_blank" rel="noopener">Wikipedia ↗</a>` : ''}
-        </div>
-        <h3>Where in the area</h3>
-        <div class="detail-map"><div id="detailMap"></div></div>
-        ${obscured ? `<div class="note">${obscured} sighting${obscured > 1 ? 's have' : ' has'} an obscured location (approx.) and ${obscured > 1 ? 'aren’t' : 'isn’t'} shown on the map.</div>` : ''}
-        <h3>Sightings (${s.count})</h3>
-        <div class="sightings">${sightings}</div>
-      </details>
-    </div>
-  </div>`;
-
-  // photo carousel: arrows, dots, swipe
-  let pi = 0;
-  const showPhoto = i => {
-    if (!s.photos.length) return;
-    pi = (i + s.photos.length) % s.photos.length;
-    const p = s.photos[pi];
-    $('gMain').src = p.url;
-    $('gCap').innerHTML = `${p.local ? '<span class="tag">Seen here</span>' : ''}${esc(p.attribution)}`;
-    if ($('gDots')) $('gDots').querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-current', String(j === pi)));
-  };
-  showPhoto(0);
-  if ($('gDots')) $('gDots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showPhoto(+b.dataset.i); });
-  if ($('gPrev')) { $('gPrev').onclick = () => showPhoto(pi - 1); $('gNext').onclick = () => showPhoto(pi + 1); }
-  let touchX = null;
-  $('gallery').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
-  $('gallery').addEventListener('touchend', e => {
-    if (touchX === null) return;
-    const dx = e.changedTouches[0].clientX - touchX;
-    touchX = null;
-    if (Math.abs(dx) > 40) showPhoto(pi + (dx < 0 ? 1 : -1));
-  });
-
-  let fi = 0;
-  if ($('another')) $('another').onclick = () => { fi = (fi + 1) % facts.length; $('factText').textContent = facts[fi]; };
-
-  $('dClose').onclick = () => dlg.close();
-  if (prev) $('dPrev').onclick = () => openDetail(prev.id, { push: false });
-  if (next) $('dNext').onclick = () => openDetail(next.id, { push: false });
-  dlg.onkeydown = e => {
-    if (e.key === 'ArrowRight' && next) openDetail(next.id, { push: false });
-    if (e.key === 'ArrowLeft' && prev) openDetail(prev.id, { push: false });
-  };
-  // Leaflet can't size a map inside a closed <details>: build it on first open.
-  $('more').addEventListener('toggle', e => { if (e.target.open) initDetailMap(s); });
-
-  if (!dlg.open) dlg.showModal();
-  dlg.querySelector('.info').scrollTop = 0;
-  dlg.querySelector('.detail').scrollTop = 0;
-  const hash = `#taxon=${s.id}`;
-  if (location.hash !== hash) history[push ? 'pushState' : 'replaceState'](null, '', hash);
-}
-
-function surprise() {
-  const pool = state.visible.length ? state.visible : state.species;
-  if (pool.length) openDetail(pool[Math.floor(Math.random() * pool.length)].id);
-}
-
-function routeFromHash() {
-  const m = location.hash.match(/taxon=(\d+)/);
-  if (m) openDetail(+m[1], { push: false });
-  else if ($('detail').open) $('detail').close();
-}
-
-$('detail').addEventListener('close', () => {
-  if (detailMap) { detailMap.remove(); detailMap = null; }
-  if (location.hash.startsWith('#taxon=')) history.replaceState(null, '', location.pathname + location.search);
-});
-$('detail').addEventListener('click', e => { if (e.target === $('detail')) $('detail').close(); });
-
-/* ------------------------------------------------------------------ init */
-// On GitHub Pages (<owner>.github.io/<repo>/) point "Source" at the repo actually serving
-// the site, so forks link to themselves without editing anything.
-function linkSource() {
-  const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
-  if (!m) return;
-  const repo = location.pathname.split('/').filter(Boolean)[0] || `${m[1]}.github.io`;
-  $('source').href = `https://github.com/${m[1]}/${repo}`;
 }
 
 async function init() {
-  linkSource();
-  const [area, data] = await Promise.all([
-    fetch(DATA.area).then(r => r.json()),
-    fetch(DATA.species).then(r => r.json()),
-  ]);
-  state.area = area;
+  fetch(DATA.area).then(r => r.json()).then(a => {
+    const name = a.features?.[0]?.properties?.name;
+    if (name) document.title = `${name} wildlife`;
+  }).catch(() => {});
+  const data = await fetch(DATA.species).then(r => r.json());
   state.species = data.species.filter(s => s.photos.length);
-  for (const s of state.species) s._rand = Math.random();  // fresh shuffle every visit
-  const props = area.features[0].properties;
-  const name = props.name || 'Wildlife explorer';
-  document.title = `${name} wildlife`;
-  $('title').textContent = `${name} wildlife`;
-  $('subtitle').textContent = `${state.species.length} kinds of animals and plants spotted around ${name}. Tap a picture to meet them!`;
-
   renderChips();
   render();
-  routeFromHash();
 }
 
 $('search').addEventListener('input', e => { state.query = e.target.value; render(); });
-$('sort').addEventListener('change', e => { state.sort = e.target.value; render(); });
-$('chips').addEventListener('click', e => { const b = e.target.closest('.chip-btn'); if (b) { state.group = b.dataset.group; render(); } });
-$('grid').addEventListener('click', e => { const t = e.target.closest('.tile'); if (t) openDetail(+t.dataset.id); });
-$('surprise').addEventListener('click', surprise);
-$('viewGrid').addEventListener('click', () => setView('grid'));
-$('viewMap').addEventListener('click', () => setView('map'));
-window.addEventListener('popstate', routeFromHash);
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip-btn');
+  if (b) { state.group = b.dataset.group; render(); }
+});
 
 init();
 </script>

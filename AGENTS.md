@@ -5,7 +5,7 @@ Guidance for coding agents (Claude Code, Codex, Cursor, …) working in this rep
 ## What this is
 
 A fork-and-go template. GPX files → an area polygon → iNaturalist species → a static
-photo-grid and map site on GitHub Pages. Each fork is one area. Users fork the repo, ingest
+species-card site on GitHub Pages. Each fork is one area. Users fork the repo, ingest
 their own GPX folder and push the generated data.
 
 ## Hard rules
@@ -14,11 +14,11 @@ their own GPX folder and push the generated data.
   blocks `*.gpx`. Check `git status` before committing anyway.
 - Don't publish anything derived from the tracks except the buffered convex hull. That means no
   route lines, track points, GPX file names or timestamps under `pages/`.
-- The site stays **buildless**: one `pages/index.html` with Leaflet from a CDN, reading
+- The site stays **buildless**: one plain `pages/index.html` with no external libraries, reading
   `pages/data/*.json`. Don't add a bundler or framework.
-- Keep the site fork-agnostic. Nothing in `pages/` may hardcode an owner, repo or area. The
-  title comes from `area.geojson`, and the "Source" link is derived from the
-  `<owner>.github.io/<repo>` URL.
+- Keep the site fork-agnostic. Nothing in `pages/` may hardcode an owner, repo or area. The tab
+  title comes from `area.geojson`.
+- Every photo shows its `attribution` (iNaturalist photos are CC licensed).
 
 ## Commands
 
@@ -62,22 +62,13 @@ check. Follow it when a user hands over a GPX folder.
 
 `pages/index.html`:
 
-- The audience is kids (around 8 years old) exploring with a parent. Keep the top level
-  picture-first and plain-worded, and put technical detail under "More facts".
-- **Grid view** (default): photo tiles only, with no text on them (the name goes in
-  `aria-label`). The order is shuffled per visit. There are emoji group chips (`GROUPS`), a
-  🎲 Surprise me button, plus search and sort.
-- **Map view**: clustered markers coloured by iconic group, plus the area outline.
-- **Detail view**: a `<dialog>`.
-  - Top level: a swipeable photo carousel, the name, an emoji group badge, a ⚠️ Careful! note
-    (`CAREFUL` rules match `name` or any ancestor), a kid-worded IUCN line, the fact with
-    🔄 Another fact, and wrap-around ← Back / Next → buttons.
-  - A `<details>` "More facts" section holds the taxonomy, summary, mini map and sightings.
-    The mini map is built on first expand, because Leaflet can't size a hidden container.
-  - It deep-links via `#taxon=<id>`. ←/→ (keys or buttons) step through the current filtered
-    list.
-- Leaflet gotcha: give a map its view with `fitBounds` *before* adding vector layers, or
-  `_clipPoints` throws.
+- The audience is kids (around 8 years old) exploring with a parent. It's one calm, scrollable
+  list of species cards with no header, map or view switching. Keep the wording plain.
+- Sticky filters at the top: emoji group chips (`GROUPS`) and a search box.
+- Each card has a full-width photo with its attribution, the name, the emoji group and a
+  "seen N times" line, a ⚠️ careful note (`CAREFUL` rules match `name` or any ancestor), one
+  fact (the first `facts` entry, or else the summary's first sentence) and links to Wikipedia
+  and iNaturalist.
 
 `.github/workflows/pages.yml` deploys `pages/` on pushes to `main` that touch `pages/**`. The
 repo's Pages source must be set to "GitHub Actions".

@@ -2,7 +2,7 @@
 
 **See what lives along your hiking and trail-running routes.** Point it at a folder of GPX files
 and it draws one area around all of them, pulls every iNaturalist species recorded inside that
-area, and publishes a photo-grid and map site on GitHub Pages. Your GPX tracks never leave your
+area, and publishes a simple species-card site on GitHub Pages. Your GPX tracks never leave your
 machine. Only the area outline is published.
 
 **Live example:** [Núi Dinh wildlife](https://evgeniyarbatov.github.io/inaturalist-wildlife/)
@@ -17,19 +17,11 @@ It's built for **curious kids** (and the grown-ups hiking with them):
 ![Photo grid of species](docs/screenshot-grid.jpg)
 
 Tap a photo to meet it:
-- big swipeable photos and its name
-- a **💡 Did you know?** fact picked from Wikipedia, with **🔄 Another fact!** for more
-- a "how rare is it" line
-- a **⚠️ Careful!** warning on venomous snakes, scorpions, giant centipedes, fire ants and the like
-- **← Back / Next →** to flip through like a picture book
-
-A folded **📖 More facts** section holds the grown-up details:
-- scientific name, taxonomy and IUCN status
-- the Wikipedia summary
-- a map of where it was seen in the area
-- every sighting, linked back to iNaturalist
-
-![Species detail view](docs/screenshot-detail.jpg)
+- one scrollable list of cards, each with a big photo, the name and how often it was seen here
+- emoji group buttons (🐦 birds, 🐸 frogs, 🦋 bugs…) and a search box
+- a **💡** fact picked from Wikipedia
+- a **⚠️** warning on venomous snakes, scorpions, giant centipedes, fire ants and the like
+- **Read more** (Wikipedia) and **See on iNaturalist** links for the grown-up details
 
 ## Make your own (fork → ingest → push)
 
@@ -77,8 +69,8 @@ To refresh the species later, run `make fetch` (or `/ingest-gpx` again) and push
 - iNaturalist is queried for the area's bounding box. The pipeline pages by observation id, so
   there's no 10k-result cap. Each observation is then clipped to the polygon.
 - Records whose location iNat obscures (many threatened species are blurred by ~20 km) can't
-  be clipped honestly. They're kept, marked "approx." in the sightings list, and left off the
-  maps.
+  be clipped honestly. They're kept and marked `obscured` in the
+  data.
 - The pipeline then fetches photos, taxonomy, Wikipedia summary and conservation status per
   species in batches.
 - Finally it reads each species' full English Wikipedia article and keeps up to 3 short,
@@ -117,5 +109,4 @@ See [AGENTS.md](AGENTS.md) for the architecture and the conventions for coding a
 
 Observations and photos come from [iNaturalist](https://www.inaturalist.org) contributors under
 the licences shown with each photo. Check them before reusing anything. Summaries and facts come from
-Wikipedia, maps from [OpenStreetMap](https://www.openstreetmap.org/copyright) via
-[Leaflet](https://leafletjs.com). The code is MIT-licensed.
+Wikipedia. The code is MIT-licensed.
