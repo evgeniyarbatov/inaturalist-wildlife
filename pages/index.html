@@ -42,6 +42,8 @@
     font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     padding: 12px;
+    max-width: 760px;
+    margin: 0 auto;
   }
   a { color: var(--link); text-decoration: none; }
   a:hover { text-decoration: underline; }
@@ -109,6 +111,13 @@
       max-height: 70vh;
     }
   }
+  .card figure { margin: 0; position: relative; }
+  .card figcaption {
+    position: absolute; right: 0; bottom: 0; max-width: 100%;
+    padding: 2px 8px; font-size: 0.68rem; color: #eee;
+    background: rgba(0,0,0,0.45); border-top-left-radius: 8px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .card-body { padding: 14px 16px 16px; }
   .card h2 {
     margin: 0 0 6px;
@@ -159,7 +168,7 @@
 </footer>
 
 <script>
-const DATA = { species: 'data/species.json' };
+const DATA = { species: 'data/species.json', area: 'data/area.geojson' };
 
 const GROUPS = {
   Aves:           ['Birds',            '🐦'],
@@ -195,6 +204,12 @@ function carefulNote(s) {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const displayName = s => (s.common || '').trim() || s.name;
+const firstSentence = text => {
+  const t = (text || '').trim();
+  if (!t) return '';
+  const m = t.match(/^.+?[.!?](?=\s|$)/);
+  return m ? m[0] : t;
+};
 const medium = url => (url || '').replace(/\/(large|medium|original)\./, '/medium.');
 
 const state = { species: [], group: '', query: '' };
@@ -227,12 +242,13 @@ function render() {
   $('list').innerHTML = list.map(s => {
     const photo = s.photos[0] ? medium(s.photos[0].url) : '';
     const name = displayName(s);
-    const fact = (s.facts && s.facts[0]) || (s.summary || '').split('. ')[0] + '.';
+    const fact = (s.facts && s.facts[0]) || firstSentence(s.summary);
     const careful = carefulNote(s);
     const seen = s.count > 1 ? `Seen ${s.count} times` : 'Seen once';
     return `
       <article class="card">
-        ${photo ? `<img src="${esc(photo)}" loading="lazy" alt="${esc(name)}">` : ''}
+        ${photo ? `<figure><img src="${esc(photo)}" loading="lazy" alt="${esc(name)}">
+          ${s.photos[0].attribution ? `<figcaption>${esc(s.photos[0].attribution)}</figcaption>` : ''}</figure>` : ''}
         <div class="card-body">
           <h2>${esc(name)}</h2>
           <div class="meta">${group(s.group)[1]} ${group(s.group)[0]} · ${seen}</div>
@@ -248,6 +264,10 @@ function render() {
 }
 
 async function init() {
+  fetch(DATA.area).then(r => r.json()).then(a => {
+    const name = a.features?.[0]?.properties?.name;
+    if (name) document.title = `${name} wildlife`;
+  }).catch(() => {});
   const data = await fetch(DATA.species).then(r => r.json());
   state.species = data.species.filter(s => s.photos.length);
   renderChips();
