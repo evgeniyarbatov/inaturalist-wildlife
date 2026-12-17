@@ -12,9 +12,9 @@ GPX = """<?xml version="1.0"?>
 <gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1">
   <wpt lat="0" lon="0"/>
   <trk><trkseg>
-    <trkpt lat="10.52" lon="107.12"/>
-    <trkpt lat="10.53" lon="107.13"/>
-    <trkpt lat="bad" lon="107.14"/>
+    <trkpt lat="45.52" lon="7.12"/>
+    <trkpt lat="45.53" lon="7.13"/>
+    <trkpt lat="bad" lon="7.14"/>
   </trkseg></trk>
 </gpx>
 """
@@ -38,7 +38,7 @@ class GpxTest(unittest.TestCase):
     def test_prefers_track_points_and_skips_malformed(self):
         with tempfile.NamedTemporaryFile("w", suffix=".gpx", delete=False) as f:
             f.write(GPX)
-        self.assertEqual(w.parse_gpx(f.name), [(10.52, 107.12), (10.53, 107.13)])
+        self.assertEqual(w.parse_gpx(f.name), [(45.52, 7.12), (45.53, 7.13)])
 
     def test_empty_gpx_returns_no_points(self):
         with tempfile.NamedTemporaryFile("w", suffix=".gpx", delete=False) as f:
@@ -55,17 +55,17 @@ class GpxTest(unittest.TestCase):
 
 class AreaTest(unittest.TestCase):
     def test_utm_epsg(self):
-        self.assertEqual(w.utm_epsg(10.5, 107.1), 32648)
+        self.assertEqual(w.utm_epsg(45.5, 7.1), 32632)
         self.assertEqual(w.utm_epsg(-33.9, 151.2), 32756)
 
     def test_area_covers_points_and_buffer(self):
-        pts = [(10.52, 107.12), (10.55, 107.16), (10.50, 107.15)]
+        pts = [(45.52, 7.12), (45.55, 7.16), (45.50, 7.15)]
         poly, km2 = w.build_area(pts, buffer_km=3)
         for lat, lon in pts:
             self.assertTrue(poly.contains(Point(lon, lat)))
         # ~2.5 km beyond the northernmost point is inside; ~4 km is not
-        self.assertTrue(poly.contains(Point(107.16, 10.55 + 2.5 / 111)))
-        self.assertFalse(poly.contains(Point(107.16, 10.55 + 4.0 / 111)))
+        self.assertTrue(poly.contains(Point(7.16, 45.55 + 2.5 / 111)))
+        self.assertFalse(poly.contains(Point(7.16, 45.55 + 4.0 / 111)))
         self.assertGreater(km2, 28)  # at least the bare buffer disc, pi * 3^2
 
     def test_area_requires_points(self):

@@ -28,7 +28,7 @@ Outputs (both committed, both consumed by `pages/index.html`):
    would cover a lot of ground the user doesn't care about.
 
 2. **Pick a name.** Use the name the user gave. Otherwise derive one from the folder or the
-   place the routes cover (e.g. "Núi Dinh"), and tell the user what you picked.
+   place the routes cover (e.g. "Dolomites"), and tell the user what you picked.
 
 3. **Build the area.**
    ```bash
@@ -53,8 +53,8 @@ Outputs (both committed, both consumed by `pages/index.html`):
      sighting count and the top groups.
    - Report how many species got `facts`. Expect fewer than the number with a Wikipedia link,
      because stub articles yield nothing.
-   - Check the `CAREFUL` rules in `pages/index.html` against the new area's venomous or
-     dangerous species, and suggest rules for any family or genus not covered.
+   - Don't edit code for the new area. If something only works after an area-specific code
+     change, make the code generic instead (see "Stay generic" in `AGENTS.md`).
    - If there are fewer than ~20 species, suggest a larger `BUFFER` or `QUALITY=any`.
 
 6. **Preview** with `make serve` and open http://localhost:8000 if the user wants to look

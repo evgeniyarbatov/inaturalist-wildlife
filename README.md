@@ -10,18 +10,12 @@ machine. Only the area outline is published.
 
 It's built for **curious kids** (and the grown-ups hiking with them):
 
-- The home page is a wall of photos, freshly shuffled on every visit, with no text in the way.
-- Big emoji buttons filter it: 🐦 Birds, 🦎 Snakes & lizards, 🐸 Frogs, 🦋 Bugs, 🕷️ Spiders…
-- 🎲 **Surprise me!** opens a random critter.
-
-![Photo grid of species](docs/screenshot-grid.jpg)
-
-Tap a photo to meet it:
 - one scrollable list of cards, each with a big photo, the name and how often it was seen here
-- emoji group buttons (🐦 birds, 🐸 frogs, 🦋 bugs…) and a search box
+- big emoji group buttons (🐦 Birds, 🐸 Frogs, 🦋 Bugs…) in a tidy grid, plus a search box
 - a **💡** fact picked from Wikipedia
-- a **⚠️** warning on venomous snakes, scorpions, giant centipedes, fire ants and the like
 - **Read more** (Wikipedia) and **See on iNaturalist** links for the grown-up details
+
+![Species cards](docs/screenshot-grid.jpg)
 
 ## Make your own (fork → ingest → push)
 
@@ -54,8 +48,8 @@ No server and no build step. A fork of this repo is your own public site.
    git push
    ```
    The *Deploy GitHub Pages* workflow runs and your site goes live at
-   `https://<you>.github.io/<repo-name>/`. The page's title, subtitle and "Source" link adapt
-   to your area and your fork on their own, so you don't need to edit any code.
+   `https://<you>.github.io/<repo-name>/`. The page title comes from your area name and the
+   group buttons from your species, so you don't need to edit any code.
 
 To refresh the species later, run `make fetch` (or `/ingest-gpx` again) and push.
 
@@ -83,10 +77,6 @@ To refresh the species later, run `make fetch` (or `/ingest-gpx` again) and push
 | `BUFFER` | `3`        | km around the hull. Use 1–2 for one long linear route, 5–10 for a sparse area. |
 | `TAXON`  | all        | `birds`, `reptiles`, `amphibians`, `snakes`, `mammals`, `insects`, `plants`, `fungi` |
 | `QUALITY`| `research` | `research`, `needs_id`, `casual` or `any`                             |
-
-The ⚠️ Careful! notes come from a short rule list (`CAREFUL` in `pages/index.html`), matched on
-family or genus, e.g. all vipers and all scorpions. They're a rough guide for kids, not safety
-advice. Add rules for your area's hazards.
 
 ## Privacy
 

@@ -17,9 +17,6 @@
     --link: #1d5da0;
     --fact: #fff6d6;
     --fact-border: #f3d77a;
-    --careful: #fde8e8;
-    --careful-border: #f5a3a3;
-    --careful-text: #5c1010;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -33,9 +30,6 @@
       --link: #7db8e8;
       --fact: #2e2a17;
       --fact-border: #6b5a1f;
-      --careful: #3a1616;
-      --careful-border: #8a3a3a;
-      --careful-text: #ffd6d6;
     }
   }
   * { box-sizing: border-box; }
@@ -61,22 +55,38 @@
     z-index: 10;
     margin-bottom: 8px;
   }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  /* Equal tiles that fill each row, however many groups the area has. */
+  .chips {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 6px;
+    margin-bottom: 10px;
+  }
   .chip-btn {
     appearance: none;
     border: 2px solid var(--border);
     background: var(--panel);
     color: var(--text);
-    border-radius: 999px;
-    padding: 8px 14px 8px 10px;
-    font-size: 1rem;
+    border-radius: 14px;
+    padding: 6px 4px;
+    min-height: 60px;
+    font-size: 0.8rem;
     font-weight: 700;
+    line-height: 1.15;
     cursor: pointer;
-    display: inline-flex;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    gap: 2px;
+    text-align: center;
   }
-  .chip-btn .emoji { font-size: 1.4rem; }
+  .chip-btn .emoji { font-size: 1.5rem; line-height: 1; }
+  /* On phones the tiles take a lot of room, so let them scroll away with the page. */
+  @media (max-width: 600px) {
+    .filters { position: static; }
+    .chips { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+  }
   .chip-btn:hover, .chip-btn[aria-pressed="true"] {
     border-color: var(--accent);
     background: var(--accent);
@@ -138,16 +148,6 @@
     font-size: 1.05rem;
     line-height: 1.45;
   }
-  .careful {
-    background: var(--careful);
-    border: 2px solid var(--careful-border);
-    color: var(--careful-text);
-    border-radius: 12px;
-    padding: 10px 14px;
-    font-weight: 700;
-    margin: 10px 0;
-    font-size: 1.02rem;
-  }
   .links { display: flex; gap: 16px; margin-top: 12px; font-size: 1rem; font-weight: 600; }
   mark { background: var(--fact-border); color: inherit; border-radius: 4px; padding: 0 2px; }
   .more {
@@ -204,24 +204,11 @@ const GROUPS = {
   Animalia:       ['Other critters',   '🦀'],
   Plantae:        ['Plants',           '🌿'],
   Fungi:          ['Mushrooms',        '🍄'],
+  Chromista:      ['Seaweed',          '🌊'],
+  Protozoa:       ['Tiny life',        '🦠'],
 };
-const group = g => GROUPS[g] || [g, '🔎'];
+const group = g => GROUPS[g] || ['Other', '🔎'];
 
-const CAREFUL = [
-  [['Elapidae'], 'Very venomous snake. Never touch it. Back away slowly!'],
-  [['Viperidae'], 'Venomous viper. Never touch it. Back away slowly!'],
-  [['Rhabdophis'], 'This snake is venomous. Never touch it!'],
-  [['Scorpiones'], 'Scorpions sting! It hurts a lot. Don’t pick it up.'],
-  [['Scolopendra'], 'Giant centipede. Its bite is very painful. Don’t touch!'],
-  [['Theraphosidae'], 'Tarantula: it can bite and its hairs make you itchy. Look, don’t touch.'],
-  [['Solenopsis'], 'Fire ants sting! Watch where you step.'],
-  [['Apis', 'Vespa'], 'It can sting. Stay calm and give it space.'],
-];
-function carefulNote(s) {
-  const names = new Set([s.name, ...s.ancestors.map(a => a.name)]);
-  const hit = CAREFUL.find(([keys]) => keys.some(k => names.has(k)));
-  return hit ? hit[1] : '';
-}
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -237,7 +224,7 @@ const PHOTO_SIZES = [['small', 240], ['medium', 500], ['large', 1024]];
 const sized = (url, size) => (url || '').replace(/\/(square|small|medium|large|original)\./, `/${size}.`);
 const srcset = url => PHOTO_SIZES.map(([size, w]) => `${sized(url, size)} ${w}w`).join(', ');
 
-// Lower-case and drop accents so "nui" finds "Núi".
+// Lower-case and drop accents so "eclair" finds "Éclair".
 const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function highlight(text, q) {
   const folded = fold(text);
@@ -280,8 +267,8 @@ function renderChips() {
   const order = Object.keys(GROUPS);
   const groups = [...counts.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
   const chip = (g, emoji, label) =>
-    `<button type="button" class="chip-btn" data-group="${esc(g)}" aria-pressed="false"><span class="emoji">${emoji}</span>${esc(label)}</button>`;
-  $('chips').innerHTML = chip('', '🌏', 'Everything') +
+    `<button type="button" class="chip-btn" data-group="${esc(g)}" aria-pressed="false"><span class="emoji" aria-hidden="true">${emoji}</span><span>${esc(label)}</span></button>`;
+  $('chips').innerHTML = chip('', '✨', 'Everything') +
     groups.map(g => chip(g, group(g)[1], group(g)[0])).join('');
 }
 
@@ -290,7 +277,6 @@ function card(s) {
   const url = s.photos[0]?.url;
   const name = displayName(s);
   const fact = (s.facts && s.facts[0]) || firstSentence(s.summary);
-  const careful = carefulNote(s);
   const when = s.last_seen ? ago(s.last_seen) : '';
   const seen = (s.count > 1 ? `Seen ${s.count} times` : 'Seen once') + (when ? ` · last seen ${when}` : '');
   return `
@@ -301,7 +287,6 @@ function card(s) {
       <div class="card-body">
         <h2 id="n${s.id}">${highlight(name, q)}</h2>
         <div class="meta">${group(s.group)[1]} ${group(s.group)[0]} · ${esc(seen)}</div>
-        ${careful ? `<div class="careful">⚠️ ${esc(careful)}</div>` : ''}
         ${fact ? `<div class="fact">💡 ${esc(fact)}</div>` : ''}
         <div class="links">
           ${s.wikipedia ? `<a href="${esc(s.wikipedia)}" target="_blank" rel="noopener">Read more</a>` : ''}
@@ -362,8 +347,6 @@ $('chips').addEventListener('click', e => {
   if (b) { state.group = b.dataset.group; render(); toListTop(); }
 });
 $('more').addEventListener('click', showMore);
-// Load the next batch a little before the reader reaches the button.
-
 
 init();
 </script>

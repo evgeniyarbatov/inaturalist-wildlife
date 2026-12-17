@@ -16,9 +16,28 @@ their own GPX folder and push the generated data.
   route lines, track points, GPX file names or timestamps under `pages/`.
 - The site stays **buildless**: one plain `pages/index.html` with no external libraries, reading
   `pages/data/*.json`. Don't add a bundler or framework.
-- Keep the site fork-agnostic. Nothing in `pages/` may hardcode an owner, repo or area. The tab
-  title comes from `area.geojson`.
 - Every photo shows its `attribution` (iNaturalist photos are CC licensed).
+
+## Stay generic (fork-and-go)
+
+This repo is a template: a fork with a fresh GPX folder must work with no code edits. The
+current data is just one example area and must never leak into code.
+
+- Everything area-specific lives **only** in `pages/data/area.geojson` and
+  `pages/data/species.json`, which the pipeline regenerates. Code, tests, skills, the Makefile
+  and the workflow must not mention the current area: no place names, coordinates, bounding
+  boxes, countries, languages, time zones, species, taxon ids or counts taken from it.
+- `pages/` must not hardcode an owner, repo or area. The tab title comes from `area.geojson`.
+- The site must handle whatever `species.json` holds: any set of groups (unknown iconic taxa
+  fall back to "Other"), missing common names, photos, facts or Wikipedia links, and empty
+  results. Don't add rules or wording that only make sense for one region's wildlife (e.g.
+  per-species warnings, local landmarks, a regional globe emoji).
+- `scripts/wildlife.py` must work anywhere on Earth: both hemispheres, any UTM zone, any GPX
+  dialect (tracks, routes or waypoints). Don't add defaults tuned to one area.
+- Examples in docs and code comments use made-up or clearly generic places, not the current
+  area. The README's live-example link is the one allowed exception.
+- Before finishing a change, grep the diff for the area name in `area.geojson` and for its
+  coordinates. Neither should appear outside `pages/data/`.
 
 ## Commands
 
@@ -64,11 +83,11 @@ check. Follow it when a user hands over a GPX folder.
 
 - The audience is kids (around 8 years old) exploring with a parent. It's one calm, scrollable
   list of species cards with no header, map or view switching. Keep the wording plain.
-- Sticky filters at the top: emoji group chips (`GROUPS`) and a search box.
+- Filters at the top: emoji group tiles (`GROUPS`) in an auto-fill grid of equal tiles, and a
+  search box. They're sticky on wide screens and scroll away on phones (≤600px).
 - Each card has a full-width photo with its attribution, the name, the emoji group and a
-  "seen N times" line, a ⚠️ careful note (`CAREFUL` rules match `name` or any ancestor), one
-  fact (the first `facts` entry, or else the summary's first sentence) and links to Wikipedia
-  and iNaturalist.
+  "seen N times" line, one fact (the first `facts` entry, or else the summary's first
+  sentence) and links to Wikipedia and iNaturalist. There are no warning notes.
 - Cards render 20 at a time (`PAGE`). More load as the reader nears the "Show more" button,
   or when they tap it. Images use `srcset` across iNat's small/medium/large sizes.
 - Search is debounced, ignores accents (`fold`) and highlights the match in the name. A hidden
