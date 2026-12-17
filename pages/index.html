@@ -18,6 +18,8 @@
     --fact: #fff6d6;
     --fact-border: #f3d77a;
     --careful: #fde8e8;
+    --careful-border: #f5a3a3;
+    --careful-text: #5c1010;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -32,6 +34,8 @@
       --fact: #2e2a17;
       --fact-border: #6b5a1f;
       --careful: #3a1616;
+      --careful-border: #8a3a3a;
+      --careful-text: #ffd6d6;
     }
   }
   * { box-sizing: border-box; }
@@ -115,7 +119,7 @@
   .card figcaption {
     position: absolute; right: 0; bottom: 0; max-width: 100%;
     padding: 2px 8px; font-size: 0.68rem; color: #eee;
-    background: rgba(0,0,0,0.45); border-top-left-radius: 8px;
+    background: rgba(0,0,0,0.6); border-top-left-radius: 8px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .card-body { padding: 14px 16px 16px; }
@@ -136,7 +140,8 @@
   }
   .careful {
     background: var(--careful);
-    border: 2px solid #f5a3a3;
+    border: 2px solid var(--careful-border);
+    color: var(--careful-text);
     border-radius: 12px;
     padding: 10px 14px;
     font-weight: 700;
@@ -144,6 +149,19 @@
     font-size: 1.02rem;
   }
   .links { display: flex; gap: 16px; margin-top: 12px; font-size: 1rem; font-weight: 600; }
+  mark { background: var(--fact-border); color: inherit; border-radius: 4px; padding: 0 2px; }
+  .more {
+    display: block; margin: 20px auto 0; padding: 14px 28px; min-height: 48px;
+    border: 2px solid var(--accent); border-radius: 999px; background: var(--panel);
+    color: var(--accent); font-size: 1.05rem; font-weight: 700; cursor: pointer;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+  }
   .empty { padding: 40px 12px; text-align: center; color: var(--muted); font-size: 1.1rem; }
   footer {
     margin-top: 40px;
@@ -156,11 +174,15 @@
 </head>
 <body>
 <div class="filters">
-  <div class="chips" id="chips"></div>
+  <div class="chips" id="chips" role="group" aria-label="Animal groups"></div>
   <input id="search" type="search" placeholder="Find a creature…" aria-label="Search by name">
 </div>
-<div class="list" id="list"></div>
-<div class="empty" id="empty" hidden>Nothing here. Try another button!</div>
+<main>
+  <p class="sr-only" id="status" aria-live="polite"></p>
+  <div class="list" id="list"></div>
+  <button type="button" class="more" id="more" hidden>Show more creatures</button>
+  <div class="empty" id="empty" hidden>Nothing here. Try another button!</div>
+</main>
 
 <footer>
   Photos and sightings from <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a>.
@@ -210,16 +232,46 @@ const firstSentence = text => {
   const m = t.match(/^.+?[.!?](?=\s|$)/);
   return m ? m[0] : t;
 };
-const medium = url => (url || '').replace(/\/(large|medium|original)\./, '/medium.');
+// iNaturalist photo URLs differ only by the size word.
+const PHOTO_SIZES = [['small', 240], ['medium', 500], ['large', 1024]];
+const sized = (url, size) => (url || '').replace(/\/(square|small|medium|large|original)\./, `/${size}.`);
+const srcset = url => PHOTO_SIZES.map(([size, w]) => `${sized(url, size)} ${w}w`).join(', ');
 
-const state = { species: [], group: '', query: '' };
+// Lower-case and drop accents so "nui" finds "Núi".
+const fold = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function highlight(text, q) {
+  const folded = fold(text);
+  const i = q && folded.length === text.length ? folded.indexOf(q) : -1;
+  if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' +
+    esc(text.slice(i + q.length));
+}
+
+const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
+function ago(date) {
+  const days = Math.round((Date.parse(date) - Date.now()) / 86400000);
+  if (Number.isNaN(days)) return '';
+  const n = Math.abs(days);
+  if (n === 0) return 'today';
+  if (days === -1) return 'yesterday';
+  if (n < 7) return rtf.format(days, 'day');
+  if (n < 60) return rtf.format(Math.round(days / 7), 'week');
+  if (n < 730) return rtf.format(Math.round(days / 30), 'month');
+  return rtf.format(Math.round(days / 365), 'year');
+}
+
+const PAGE = 20;
+// Load the next batch a little before the reader reaches the "Show more" button.
+const moreObserver = new IntersectionObserver(entries => {
+  if (entries.some(e => e.isIntersecting) && !$('more').hidden) showMore();
+}, { rootMargin: '600px' });
+const state = { species: [], group: '', query: '', list: [], shown: 0 };
 
 function visibleSpecies() {
-  const q = state.query.trim().toLowerCase();
+  const q = fold(state.query.trim());
   return state.species.filter(s =>
     (!state.group || s.group === state.group) &&
-    (!q || s.name.toLowerCase().includes(q) || (s.common || '').toLowerCase().includes(q) ||
-      group(s.group)[0].toLowerCase().includes(q)));
+    (!q || fold(s.name).includes(q) || fold(s.common).includes(q) || fold(group(s.group)[0]).includes(q)));
 }
 
 function renderChips() {
@@ -233,34 +285,60 @@ function renderChips() {
     groups.map(g => chip(g, group(g)[1], group(g)[0])).join('');
 }
 
+function card(s) {
+  const q = fold(state.query.trim());
+  const url = s.photos[0]?.url;
+  const name = displayName(s);
+  const fact = (s.facts && s.facts[0]) || firstSentence(s.summary);
+  const careful = carefulNote(s);
+  const when = s.last_seen ? ago(s.last_seen) : '';
+  const seen = (s.count > 1 ? `Seen ${s.count} times` : 'Seen once') + (when ? ` · last seen ${when}` : '');
+  return `
+    <article class="card" aria-labelledby="n${s.id}">
+      ${url ? `<figure><img src="${esc(sized(url, 'medium'))}" srcset="${esc(srcset(url))}"
+          sizes="(max-width: 760px) 100vw, 736px" loading="lazy" decoding="async" alt="${esc(name)}">
+        ${s.photos[0].attribution ? `<figcaption>${esc(s.photos[0].attribution)}</figcaption>` : ''}</figure>` : ''}
+      <div class="card-body">
+        <h2 id="n${s.id}">${highlight(name, q)}</h2>
+        <div class="meta">${group(s.group)[1]} ${group(s.group)[0]} · ${esc(seen)}</div>
+        ${careful ? `<div class="careful">⚠️ ${esc(careful)}</div>` : ''}
+        ${fact ? `<div class="fact">💡 ${esc(fact)}</div>` : ''}
+        <div class="links">
+          ${s.wikipedia ? `<a href="${esc(s.wikipedia)}" target="_blank" rel="noopener">Read more</a>` : ''}
+          <a href="${esc(s.taxon_url)}" target="_blank" rel="noopener">See on iNaturalist</a>
+        </div>
+      </div>
+    </article>`;
+}
+
+function showMore() {
+  const next = state.list.slice(state.shown, state.shown + PAGE);
+  $('list').insertAdjacentHTML('beforeend', next.map(card).join(''));
+  state.shown += next.length;
+  $('more').hidden = state.shown >= state.list.length;
+  // Re-observe so a button that is still in view triggers the next batch too.
+  moreObserver.unobserve($('more'));
+  if (!$('more').hidden) moreObserver.observe($('more'));
+}
+
 function render() {
-  const list = visibleSpecies();
-  $('empty').hidden = list.length > 0;
+  state.list = visibleSpecies();
+  state.shown = 0;
+  $('list').innerHTML = '';
+  $('empty').hidden = state.list.length > 0;
+  const n = state.list.length;
+  $('status').textContent = n === 1 ? '1 creature' : `${n} creatures`;
   for (const b of $('chips').querySelectorAll('.chip-btn')) {
     b.setAttribute('aria-pressed', String(b.dataset.group === state.group));
   }
-  $('list').innerHTML = list.map(s => {
-    const photo = s.photos[0] ? medium(s.photos[0].url) : '';
-    const name = displayName(s);
-    const fact = (s.facts && s.facts[0]) || firstSentence(s.summary);
-    const careful = carefulNote(s);
-    const seen = s.count > 1 ? `Seen ${s.count} times` : 'Seen once';
-    return `
-      <article class="card">
-        ${photo ? `<figure><img src="${esc(photo)}" loading="lazy" alt="${esc(name)}">
-          ${s.photos[0].attribution ? `<figcaption>${esc(s.photos[0].attribution)}</figcaption>` : ''}</figure>` : ''}
-        <div class="card-body">
-          <h2>${esc(name)}</h2>
-          <div class="meta">${group(s.group)[1]} ${group(s.group)[0]} · ${seen}</div>
-          ${careful ? `<div class="careful">⚠️ ${esc(careful)}</div>` : ''}
-          ${fact ? `<div class="fact">💡 ${esc(fact)}</div>` : ''}
-          <div class="links">
-            ${s.wikipedia ? `<a href="${esc(s.wikipedia)}" target="_blank" rel="noopener">Read more</a>` : ''}
-            <a href="${esc(s.taxon_url)}" target="_blank" rel="noopener">See on iNaturalist</a>
-          </div>
-        </div>
-      </article>`;
-  }).join('');
+  showMore();
+}
+
+// Bring the top of the list back into view after changing filters.
+function toListTop() {
+  const top = $('list').getBoundingClientRect().top + window.scrollY;
+  const filters = document.querySelector('.filters').offsetHeight;
+  if (window.scrollY > top - filters) window.scrollTo({ top: Math.max(0, top - filters), behavior: 'smooth' });
 }
 
 async function init() {
@@ -274,11 +352,18 @@ async function init() {
   render();
 }
 
-$('search').addEventListener('input', e => { state.query = e.target.value; render(); });
+let searchTimer;
+$('search').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.query = e.target.value; render(); toListTop(); }, 150);
+});
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('.chip-btn');
-  if (b) { state.group = b.dataset.group; render(); }
+  if (b) { state.group = b.dataset.group; render(); toListTop(); }
 });
+$('more').addEventListener('click', showMore);
+// Load the next batch a little before the reader reaches the button.
+
 
 init();
 </script>

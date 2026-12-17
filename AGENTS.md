@@ -69,6 +69,10 @@ check. Follow it when a user hands over a GPX folder.
   "seen N times" line, a ⚠️ careful note (`CAREFUL` rules match `name` or any ancestor), one
   fact (the first `facts` entry, or else the summary's first sentence) and links to Wikipedia
   and iNaturalist.
+- Cards render 20 at a time (`PAGE`). More load as the reader nears the "Show more" button,
+  or when they tap it. Images use `srcset` across iNat's small/medium/large sizes.
+- Search is debounced, ignores accents (`fold`) and highlights the match in the name. A hidden
+  `aria-live` line announces the result count. Last seen is shown as relative time ("2 weeks ago").
 
 `.github/workflows/pages.yml` deploys `pages/` on pushes to `main` that touch `pages/**`. The
 repo's Pages source must be set to "GitHub Actions".
