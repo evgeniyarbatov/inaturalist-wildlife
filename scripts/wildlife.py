@@ -165,7 +165,7 @@ def cmd_area(args):
             "buffer_km": args.buffer,
             "area_km2": round(area_km2, 1),
             "gpx_files": len(files),
-            "generated": dt.date.today().isoformat(),
+            "generated": dt.datetime.now().astimezone().date().isoformat(),
         },
         "geometry": round_coords(poly),
     }
@@ -476,7 +476,7 @@ def cmd_fetch(args):
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "generated": dt.date.today().isoformat(),
+        "generated": dt.datetime.now().astimezone().date().isoformat(),
         "quality": args.quality,
         "taxon": args.taxon or "all",
         "species": species,
