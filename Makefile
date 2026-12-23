@@ -1,7 +1,8 @@
-# inaturalist-wildlife --- GPX area -> iNaturalist species explorer
+# inaturalist-wildlife --- GPX or bounding-box area -> iNaturalist species explorer
 UV      ?= uv
 BUFFER  ?= 3
 GPX_DIR ?=
+BBOX    ?=
 NAME    ?=
 TAXON   ?=
 QUALITY ?= research
@@ -19,10 +20,10 @@ help: ## Show this help
 setup: ## Create the venv and install deps with uv
 	$(UV) sync
 
-area: setup ## Build area polygon: make area GPX_DIR=~/gpx/trip NAME="Trip" [BUFFER=3]
-	@test -n "$(GPX_DIR)" || { echo "Set GPX_DIR=path/to/gpx/folder"; exit 1; }
+area: setup ## Build area: make area GPX_DIR=~/gpx/trip NAME="Trip" [BUFFER=3], or BBOX="SWLAT SWLON NELAT NELON"
+	@test -n "$(GPX_DIR)$(BBOX)" || { echo "Set GPX_DIR=path/to/gpx/folder or BBOX=\"SWLAT SWLON NELAT NELON\""; exit 1; }
 	@test -n "$(NAME)" || { echo "Set NAME=\"Area name\""; exit 1; }
-	$(UV) run python scripts/wildlife.py area "$(GPX_DIR)" --name "$(NAME)" --buffer $(BUFFER)
+	$(UV) run python scripts/wildlife.py area $(if $(BBOX),--bbox $(BBOX),"$(GPX_DIR)") --name "$(NAME)" --buffer $(BUFFER)
 
 fetch: setup ## Pull species for the area: make fetch [TAXON=birds] [QUALITY=research]
 	$(UV) run python scripts/wildlife.py fetch --quality $(QUALITY) $(TAXON_ARG)

@@ -42,6 +42,10 @@ No server and no build step. A fork of this repo is your own public site.
    make fetch
    make serve        # preview at http://localhost:8000
    ```
+   No GPX files? Use a latitude/longitude box, south-west corner first:
+   ```bash
+   make area BBOX="45.0 7.0 45.2 7.3" NAME="My City"
+   ```
 5. **Commit and push** the two data files:
    ```bash
    git add pages/data/area.geojson pages/data/species.json
@@ -56,6 +60,8 @@ To refresh the species later, run `make fetch` (or `/ingest-gpx` again) and push
 
 ## How the area is built
 
+With `BBOX` the area is exactly that box. With GPX files:
+
 - Every track point from every `*.gpx` in the folder (subfolders included) is reprojected to
   the local UTM zone, so distances are real metres.
 - Those points are wrapped in a **convex hull** and buffered by `BUFFER` km (default 3). That
@@ -64,8 +70,7 @@ To refresh the species later, run `make fetch` (or `/ingest-gpx` again) and push
 - iNaturalist is queried for the area's bounding box. The pipeline pages by observation id, so
   there's no 10k-result cap. Each observation is then clipped to the polygon.
 - Records whose location iNat obscures (many threatened species are blurred by ~20 km) can't
-  be clipped honestly. They're kept and marked `obscured` in the
-  data.
+  be clipped honestly, so they're all kept.
 - The pipeline then fetches photos, taxonomy, Wikipedia summary and conservation status per
   species in batches.
 - Finally it reads each species' full English Wikipedia article and keeps up to 3 short,
