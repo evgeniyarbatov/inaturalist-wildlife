@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -72,6 +73,26 @@ class AreaTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             w.build_area([], 3)
 
+    def test_bbox_area(self):
+        poly, km2 = w.bbox_area(-1, 10, 0, 11)
+        self.assertEqual(poly.bounds, (10, -1, 11, 0))
+        self.assertAlmostEqual(km2, 12309, delta=5)
+
+    def test_bbox_area_rejects_swapped_corners(self):
+        with self.assertRaises(ValueError):
+            w.bbox_area(0, 10, -1, 11)
+        with self.assertRaises(ValueError):
+            w.bbox_area(10, 0, 11, -1)
+
+    def test_area_command_writes_bbox_feature(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "area.geojson"
+            w.main(["area", "--bbox", "-1", "10", "0", "11", "--name", "Some City", "--out", str(out)])
+            props = json.loads(out.read_text())["features"][0]["properties"]
+        self.assertEqual(props["name"], "Some City")
+        self.assertEqual(props["bbox"], [-1, 10, 0, 11])
+        self.assertNotIn("gpx_files", props)
+
 
 class HelpersTest(unittest.TestCase):
     def test_strip_html(self):
@@ -90,13 +111,12 @@ class CollectTest(unittest.TestCase):
             obs(1, 10, 10.5, 107.5, date="2023-05-01"),
             obs(2, 10, 10.6, 107.6, date="2024-05-01"),
             obs(3, 20, 12.0, 107.5),                  # outside, precise: dropped
-            obs(4, 30, 12.0, 107.5, obscured=True),   # outside but obscured: kept, flagged
+            obs(4, 30, 12.0, 107.5, obscured=True),   # outside but obscured: kept
             {"id": 5, "taxon": {"id": 40}},           # no coords: dropped
         ]
         grouped = w.collect_species(data, area)
         self.assertEqual(sorted(grouped), [10, 30])
         self.assertEqual(len(grouped[10]["observations"]), 2)
-        self.assertTrue(grouped[30]["observations"][0]["obscured"])
         self.assertEqual(grouped[10]["observations"][0]["photo"], "https://x/photos/1/medium.jpg")
 
     def test_build_species_record(self):
@@ -114,6 +134,7 @@ class CollectTest(unittest.TestCase):
         }
         rec = w.build_species_record(10, grouped[10], full)
         self.assertEqual(rec["count"], 2)
+        self.assertNotIn("observations", rec)
         self.assertEqual(rec["last_seen"], "2024-05-01")
         self.assertEqual(rec["summary"], "Foo is a bird.")
         self.assertEqual([a["rank"] for a in rec["ancestors"]], ["class"])

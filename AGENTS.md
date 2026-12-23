@@ -4,7 +4,7 @@ Guidance for coding agents (Claude Code, Codex, Cursor, …) working in this rep
 
 ## What this is
 
-A fork-and-go template. GPX files → an area polygon → iNaturalist species → a static
+A fork-and-go template. GPX files (or a bounding box) → an area polygon → iNaturalist species → a static
 species-card site on GitHub Pages. Each fork is one area. Users fork the repo, ingest
 their own GPX folder and push the generated data.
 
@@ -44,6 +44,7 @@ current data is just one example area and must never leak into code.
 ```bash
 make setup                                        # uv sync
 make area GPX_DIR=<folder> NAME="<name>" [BUFFER=3]
+make area BBOX="<swlat> <swlon> <nelat> <nelon>" NAME="<name>"
 make fetch [TAXON=birds] [QUALITY=research]
 make run GPX_DIR=... NAME=...                     # area + fetch
 make serve                                        # http://localhost:8000
@@ -64,11 +65,12 @@ check. Follow it when a user hands over a GPX folder.
    - `build_area` reprojects to the local UTM zone (`utm_epsg`), takes the convex hull,
      buffers it by `--buffer` km, simplifies it and reprojects back to WGS84.
    - Output: `pages/data/area.geojson`, one Feature whose properties are `name`,
-     `buffer_km`, `area_km2`, `gpx_files` and `generated`.
+     `area_km2` and `generated`, plus `buffer_km` and `gpx_files`, or `bbox`.
+   - `--bbox` skips the GPX steps: `bbox_area` uses the box as the polygon, unbuffered.
 2. `fetch`
    - `iter_observations` queries the polygon's bbox, cursor-paginated by `id_above`.
    - `collect_species` clips observations to the polygon with a prepared shapely geometry.
-     Obscured records are kept with `obscured: true`, unclipped.
+     Obscured records are kept unclipped.
    - Observations are grouped by taxon id.
    - `fetch_taxa` gets full taxon records 30 at a time.
    - `build_species_record` adds photos, with local observation photos first, then curated
@@ -77,7 +79,8 @@ check. Follow it when a user hands over a GPX folder.
    - `add_facts` fetches each full English Wikipedia article. `kid_facts` skips taxonomy and
      reference sections, ranks sentences by `FUN_WORDS` minus `DULL_WORDS` and keeps up to 3 as
      `facts`. It backs off on 429 and honours Retry-After, so keep the pause between articles.
-   - Output: `pages/data/species.json`.
+   - Output: `pages/data/species.json`. It holds per-species totals only: the site downloads the
+     whole file before the first card, so individual sightings stay out of it.
 
 `pages/index.html`:
 

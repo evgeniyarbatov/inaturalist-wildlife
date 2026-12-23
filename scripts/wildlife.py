@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-wildlife.py: build an area of interest from GPX files and pull its iNaturalist species.
+wildlife.py: build an area of interest from GPX files or a bounding box and pull its iNaturalist species.
 
 Two subcommands, run in order:
 
@@ -8,7 +8,7 @@ Two subcommands, run in order:
          Every track/route point from every *.gpx under the folder (recursive) is
          reprojected to local UTM, wrapped in a convex hull and buffered by --buffer km.
          Only the resulting boundary is written: the tracks themselves never leave
-         your machine.
+         your machine. With --bbox the area is that box instead, unbuffered.
 
   fetch  area.geojson -> pages/data/species.json
          Queries iNaturalist for the polygon's bounding box (cursor-paginated by id,
@@ -19,12 +19,12 @@ Two subcommands, run in order:
 
 Usage:
   python scripts/wildlife.py area ~/Documents/gpx/some-trip --name "Some Trip" --buffer 3
+  python scripts/wildlife.py area --bbox SWLAT SWLON NELAT NELON --name "Some City"
   python scripts/wildlife.py fetch [--taxon birds] [--quality research]
 
 Obscured coordinates: iNat randomises the public location of many threatened taxa
 (and of observers who opt in) within ~20 km. Those records can't be clipped honestly,
-so any that land in the bounding box are kept and flagged `obscured` rather than dropped;
-the site lists them but doesn't pin them on the map.
+so any that land in the bounding box are kept rather than dropped.
 """
 
 import argparse
@@ -40,8 +40,8 @@ from pathlib import Path
 
 import requests
 import shapely
-from pyproj import Transformer
-from shapely.geometry import MultiPoint, Point, mapping, shape
+from pyproj import Geod, Transformer
+from shapely.geometry import MultiPoint, Point, box, mapping, shape
 from shapely.prepared import prep
 
 API = "https://api.inaturalist.org/v1"
@@ -135,6 +135,14 @@ def build_area(points, buffer_km, simplify_m=25.0):
     return shapely.transform(area_utm, to_wgs, interleaved=False), area_utm.area / 1e6
 
 
+def bbox_area(swlat, swlon, nelat, nelon):
+    """(polygon_wgs84, area_km2) for a lat/lon box."""
+    if not (-90 <= swlat < nelat <= 90 and -180 <= swlon < nelon <= 180):
+        raise ValueError("bbox must be SWLAT SWLON NELAT NELON, south-west corner first")
+    poly = box(swlon, swlat, nelon, nelat)
+    return poly, abs(Geod(ellps="WGS84").geometry_area_perimeter(poly)[0]) / 1e6
+
+
 def round_coords(geom, ndigits=5):
     """GeoJSON geometry dict with coordinates rounded (~1 m at 5 dp)."""
     def rnd(c):
@@ -145,7 +153,8 @@ def round_coords(geom, ndigits=5):
     return {"type": g["type"], "coordinates": rnd(g["coordinates"])}
 
 
-def cmd_area(args):
+def gpx_area(args):
+    """(polygon_wgs84, area_km2, source properties) from the GPX folder."""
     files = find_gpx(args.gpx_dir)
     if not files:
         sys.exit(f"No .gpx files under {args.gpx_dir}")
@@ -158,13 +167,21 @@ def cmd_area(args):
         sys.exit("GPX files contained no points")
 
     poly, area_km2 = build_area(points, args.buffer)
+    return poly, area_km2, {"buffer_km": args.buffer, "gpx_files": len(files)}
+
+
+def cmd_area(args):
+    if args.bbox:
+        poly, area_km2 = bbox_area(*args.bbox)
+        source = {"bbox": args.bbox}
+    else:
+        poly, area_km2, source = gpx_area(args)
     feature = {
         "type": "Feature",
         "properties": {
             "name": args.name,
-            "buffer_km": args.buffer,
+            **source,
             "area_km2": round(area_km2, 1),
-            "gpx_files": len(files),
             "generated": dt.datetime.now().astimezone().date().isoformat(),
         },
         "geometry": round_coords(poly),
@@ -172,7 +189,7 @@ def cmd_area(args):
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"type": "FeatureCollection", "features": [feature]}, indent=1) + "\n")
-    print(f"Area '{args.name}': {area_km2:.1f} km² from {len(files)} GPX files -> {out}")
+    print(f"Area '{args.name}': {area_km2:.1f} km² -> {out}")
 
 
 # ----------------------------------------------------------------------------- iNat
@@ -258,20 +275,13 @@ def sized(url, size):
     return re.sub(r"/(square|small|medium|large|original|thumb)\.", f"/{size}.", url or "")
 
 
-def slim_observation(obs, lat, lon, obscured):
+def slim_observation(obs):
     photos = obs.get("photos") or []
     p = photos[0] if photos else {}
-    user = obs.get("user") or {}
     return {
-        "id": obs["id"],
-        "lat": round(lat, 5),
-        "lon": round(lon, 5),
         "date": obs.get("observed_on") or "",
-        "obscured": obscured,
-        "url": obs.get("uri") or f"https://www.inaturalist.org/observations/{obs['id']}",
         "photo": sized(p.get("url"), "medium") if p else "",
         "attribution": p.get("attribution", ""),
-        "user": user.get("login", ""),
     }
 
 
@@ -287,11 +297,10 @@ def collect_species(observations, area):
         if not taxon.get("id") or not c:
             continue
         lat, lon = c
-        obscured = is_obscured(obs)
-        if not obscured and not inside.contains(Point(lon, lat)):
+        if not is_obscured(obs) and not inside.contains(Point(lon, lat)):
             continue
         entry = species.setdefault(taxon["id"], {"taxon": taxon, "observations": []})
-        entry["observations"].append(slim_observation(obs, lat, lon, obscured))
+        entry["observations"].append(slim_observation(obs))
     return species
 
 
@@ -363,7 +372,6 @@ def build_species_record(taxon_id, entry, full):
         "taxon_url": f"https://www.inaturalist.org/taxa/{taxon_id}",
         "count": len(obs),
         "last_seen": obs_sorted[0]["date"] if obs_sorted else "",
-        "observations": obs_sorted,
     }
 
 
@@ -492,10 +500,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    a = sub.add_parser("area", help="build the area polygon from a folder of GPX files")
-    a.add_argument("gpx_dir", help="folder searched recursively for *.gpx")
+    a = sub.add_parser("area", help="build the area polygon from a folder of GPX files or a bounding box")
+    src = a.add_mutually_exclusive_group(required=True)
+    src.add_argument("gpx_dir", nargs="?", help="folder searched recursively for *.gpx")
+    src.add_argument("--bbox", nargs=4, type=float, metavar=("SWLAT", "SWLON", "NELAT", "NELON"),
+                     help="use this lat/lon box as the area instead of GPX files")
     a.add_argument("--name", required=True, help="display name for the area")
-    a.add_argument("--buffer", type=float, default=3.0, help="buffer around the hull, km (default 3)")
+    a.add_argument("--buffer", type=float, default=3.0, help="buffer around the GPX hull, km (default 3)")
     a.add_argument("--out", default=str(DATA_DIR / "area.geojson"))
     a.set_defaults(func=cmd_area)
 
