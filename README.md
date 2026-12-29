@@ -95,7 +95,7 @@ With `BBOX` the area is exactly that box. With GPX files:
 
 ```bash
 make setup   # uv sync
-make test    # offline unit tests
+make test    # offline unit tests and coverage
 make lint    # ruff
 ```
 

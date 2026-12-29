@@ -33,8 +33,9 @@ run: area fetch ## area + fetch in one go
 serve: ## Preview the site at http://localhost:8000
 	cd pages && python3 -m http.server 8000
 
-test: setup ## Run unit tests (offline)
-	$(UV) run python -m unittest discover -s tests
+test: setup ## Run unit tests (offline) and check coverage
+	$(UV) run coverage run -m unittest discover -s tests
+	$(UV) run coverage report
 
 lint: ## Lint with ruff
 	$(UV) run ruff check .

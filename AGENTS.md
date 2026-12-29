@@ -48,7 +48,7 @@ make area BBOX="<swlat> <swlon> <nelat> <nelon>" NAME="<name>"
 make fetch [TAXON=birds] [QUALITY=research]
 make run GPX_DIR=... NAME=...                     # area + fetch
 make serve                                        # http://localhost:8000
-make test                                         # offline unit tests (no network)
+make test                                         # offline unit tests, fails if coverage drops
 make lint / make fmt                              # ruff
 ```
 
@@ -99,7 +99,8 @@ check. Follow it when a user hands over a GPX folder.
 - A hidden `aria-live` line announces the result count. Last seen is shown as relative time ("2 weeks ago").
 
 `.github/workflows/pages.yml` deploys `pages/` on pushes to `main` that touch `pages/**`. The
-repo's Pages source must be set to "GitHub Actions".
+repo's Pages source must be set to "GitHub Actions". `.github/workflows/tests.yml` runs `make test`
+on every push to `main` and every pull request.
 
 ## Conventions
 
