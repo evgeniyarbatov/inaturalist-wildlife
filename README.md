@@ -5,8 +5,8 @@ and it draws one area around all of them, pulls every iNaturalist species record
 area, and publishes a simple species-card site on GitHub Pages. Your GPX tracks never leave your
 machine. Only the area outline is published.
 
-**Live example:** [Núi Dinh wildlife](https://evgeniyarbatov.github.io/inaturalist-wildlife/)
-(224 species around a cluster of hikes near Bà Rịa, Vietnam)
+**Live example:** [Beijing wildlife](https://evgeniyarbatov.github.io/inaturalist-wildlife/)
+(3,589 species in and around the city)
 
 It's built for **curious kids** (and the grown-ups hiking with them):
 
